@@ -1,0 +1,174 @@
+# Session 3 — Allocation history timeline
+
+## Goal
+Replace the current plain four-column table with a vertical timeline
+that reads as a proper audit trail. Each event shows what changed,
+who changed it, when, and a status badge. Colour-coded dots and
+connecting lines make the sequence instantly readable.
+
+---
+
+## Step 1 — Understand the existing code
+
+Before writing any new code, read the existing allocation history section and answer
+1. What is the dataframe  data source for allocation history
+2. What are the exact column names for
+   - First  original allocation
+   - Re-allocated to (new assignee)
+   - Edited by
+   - Date and time
+3. Is the data sorted by date ascending or descending
+4. Is first allocation a separate row or derived from the first record
+5. What is the name of the existing allocation function or code block
+
+Do NOT write any new code in this step. Just read and report findings.
+
+---
+
+## Step 2 — Build the event classifier
+
+Create a function `classify_allocation_event(row, index int) - dict` that returns
+
+```python
+{
+  event_type initial  assigned  reassigned,
+  label      Lead created  Assigned  Re-assigned,
+  badge_text Initial  Assigned  Reassigned,
+  dot_colour #1B3A6B  #0E8A7A  #C8922A,
+  badge_bg   #E6F1FB  #E1F5EE  #FDF3E3,
+  badge_text_colour #0C447C  #085041  #854F0B,
+  from_person str,   # previous assignee or — for initial
+  to_person   str,   # new assignee
+  edited_by   str,
+  datetime_str str,  # formatted as 01 Apr 2026 · 1015 AM
+}
+```
+
+Classification rules
+- index == 0 and from is emptynull → initial
+- from is emptynull and to is not empty → assigned
+- from is not empty and to is not empty → reassigned
+
+---
+
+## Step 3 — Build the timeline HTML
+
+Create `allocation_timeline_html(events list[dict]) - str` that builds
+the full timeline as a single HTML string.
+
+### Outer container
+```
+position relative
+padding-left 36px   (space for the dot + line)
+```
+
+### Vertical spine line
+```
+position absolute
+left 11px
+top 12px
+bottom 12px
+width 2px
+background #E2EAF2
+```
+
+### Per-event row
+Each row is a flex container `displayflex; gap12px; margin-bottom18px; positionrelative`
+
+#### Dot
+- `position absolute; left -25px; top 4px`
+- `width 12px; height 12px; border-radius 50%`
+- `background {dot_colour}; border 2.5px solid white`
+
+#### Event content (flex 1)
+- Date row `font-size 10px; color #94A3B8; margin-bottom 3px`
+- Event label `font-size 12px; font-weight 700; color #1E293B`
+- Detail row `font-size 11px; color #64748B; margin-top 3px`
+  - Format `{from_person}  →  {to_person}  ·  by {edited_by}`
+  - from_person plain text colour
+  - Arrow → colour #94A3B8
+  - to_person bold, coloured with dot_colour
+  - by colour #94A3B8
+  - edited_by colour #1E293B
+
+#### Badge (flex-shrink 0, align self flex-start)
+- `font-size 10px; font-weight 700`
+- `padding 3px 9px; border-radius 10px`
+- `background {badge_bg}; color {badge_text_colour}`
+
+### Last row
+Do not render the spine line past the last event. Use
+```css
+.timeline-last { margin-bottom 0; }
+```
+
+---
+
+## Step 4 — Build the section header
+
+Create `render_allocation_header(count int) - str` HTML string
+- Navy background #1B3A6B, border-radius top 12px
+- Title Allocation history — white, 13px bold
+- Subtitle Lead re-assignment audit trail — #A8C4E8, 10px
+- Right side badge {count} events
+  - bg rgba(255,255,255,0.12), text #A8C4E8, 10px bold, border-radius 8px, border 0.5px solid rgba(255,255,255,0.2)
+
+---
+
+## Step 5 — Build the empty state
+
+Create `render_allocation_empty() - str` HTML string for when there are no events
+- Centred layout, padding 24px
+- Grey muted text No allocation history recorded for this lead.
+- Font 12px, color #94A3B8
+
+---
+
+## Step 6 — Assemble the section function
+
+Create `render_allocation_section(df_allocation)` that
+
+1. Renders the header via st.markdown (unsafe_allow_html=True)
+2. Wraps body in a white card bg white, border 0.5px solid #E2EAF2, border-radius 0 0 12px 12px, padding 16px 20px
+3. Checks if df_allocation is empty
+   - If empty → render_allocation_empty()
+   - If not empty
+     a. Sort by datetime column ascending
+     b. Iterate rows → classify_allocation_event(row, index)
+     c. Collect events list
+     d. Pass to allocation_timeline_html(events)
+     e. Render via st.markdown
+
+---
+
+## Step 7 — Replace existing allocation code
+
+Find the existing allocation section and replace it with
+```python
+render_allocation_section(df_allocation)
+```
+
+---
+
+## Step 8 — Final integration check
+
+After all three sessions are complete, run the full app and verify
+1. All three sections render without errors
+2. Switching leads (via the lead selector) refreshes all three sections correctly
+3. No session_state key conflicts between sections
+4. Page load time has not significantly increased
+
+If any section has a key conflict, prefix all keys with the section name
+- Chart `chart_`
+- Comments `comments_`
+- Allocation `alloc_`
+
+---
+
+## Acceptance criteria
+- [ ] Timeline shows coloured dots with correct colours per event type
+- [ ] Spine line connects all events and stops at the last one
+- [ ] from → to arrow renders correctly, to_person is bold and coloured
+- [ ] Badge colours match event type
+- [ ] Empty state renders cleanly when no history exists
+- [ ] Lead switching refreshes the timeline without stale data
