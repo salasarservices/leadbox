@@ -5,6 +5,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import jwt
+import pyotp
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select, update
@@ -75,6 +76,11 @@ def _register_failure(user: User, s: Settings) -> None:
     if user.failed_attempts >= s.max_failed_attempts:
         user.locked_until = _now() + timedelta(minutes=s.lockout_minutes)
         user.failed_attempts = 0
+
+
+def revoke_sessions(db: Session, user_id: uuid.UUID) -> None:
+    db.execute(update(AuthToken).where(AuthToken.user_id == user_id, AuthToken.kind == "refresh",
+                                       AuthToken.revoked_at.is_(None)).values(revoked_at=_now()))
 
 
 def require_role(*roles: str):
@@ -190,7 +196,7 @@ class AcceptInviteIn(BaseModel):
 def accept_invite(body: AcceptInviteIn, request: Request, db: Session = Depends(get_db), s: Settings = Depends(get_settings)):
     """Invited user proves mailbox ownership (token sent by email) and sets a password."""
     row = db.scalar(select(AuthToken).where(AuthToken.token_hash == security.hash_token(body.token), AuthToken.kind == "invite"))
-    if not row or row.used_at or _aware(row.expires_at) < _now():
+    if not row or row.used_at or row.revoked_at or _aware(row.expires_at) < _now():
         raise HTTPException(400, "This invitation link is invalid or has expired.")
     user = db.get(User, row.user_id)
     problems = security.password_problems(body.password, user.email, s)
@@ -199,6 +205,8 @@ def accept_invite(body: AcceptInviteIn, request: Request, db: Session = Depends(
     user.password_hash = security.hash_password(body.password, s)
     user.password_changed_at = user.email_verified_at = _now()
     row.used_at = _now()
+    user.failed_attempts, user.locked_until = 0, None
+    revoke_sessions(db, user.id)          # a new password ends every older session
     _audit(db, "invite_accepted", user.email, request)
     db.commit()
     return {"ok": True}
@@ -207,3 +215,96 @@ def accept_invite(body: AcceptInviteIn, request: Request, db: Session = Depends(
 @router.get("/me")
 def me(user: User = Depends(current_user)):
     return {"email": user.email, "role": user.role, "full_name": user.full_name}
+
+
+def _verified_user(db: Session, email_raw: str, password: str, request: Request, s: Settings) -> User:
+    """Password check for the pre-sign-in authenticator steps. Same lockout and error text as login."""
+    try:
+        email = security.normalise_email(email_raw, s)
+    except security.EmailRejected:
+        security.verify_password(password, None, s)
+        raise HTTPException(401, GENERIC_FAIL) from None
+    user = db.scalar(select(User).where(User.email == email))
+    if user and user.locked_until and _aware(user.locked_until) > _now():
+        raise HTTPException(429, "Too many attempts. Try again later.")
+    ok = security.verify_password(password, user.password_hash if user else None, s)
+    if not (user and ok and user.is_active and user.email_verified_at):
+        if user:
+            _register_failure(user, s)
+        _audit(db, "login_failed", email, request)
+        db.commit()
+        raise HTTPException(401, GENERIC_FAIL)
+    return user
+
+
+class TotpEnrolIn(BaseModel):
+    email: str
+    password: str
+
+
+class TotpConfirmIn(TotpEnrolIn):
+    totp_code: str
+
+
+@router.post("/totp/enrol")
+def totp_enrol(body: TotpEnrolIn, request: Request, db: Session = Depends(get_db), s: Settings = Depends(get_settings)):
+    """Start authenticator-app set-up. Shows the secret (as an otpauth link for a QR code) until it is confirmed."""
+    user = _verified_user(db, body.email, body.password, request, s)
+    if user.totp_enabled:
+        raise HTTPException(409, "An authenticator app is already set up. Ask an administrator to reset it.")
+    if user.totp_secret_enc:
+        secret = security.decrypt_secret(user.totp_secret_enc, s)
+    else:
+        secret = security.new_totp_secret()
+        user.totp_secret_enc = security.encrypt_secret(secret, s)
+    _audit(db, "totp_enrol_started", user.email, request)
+    db.commit()
+    uri = pyotp.TOTP(secret).provisioning_uri(name=user.email, issuer_name="LeadBox")
+    return {"secret": secret, "otpauth_uri": uri}
+
+
+@router.post("/totp/confirm")
+def totp_confirm(body: TotpConfirmIn, request: Request, db: Session = Depends(get_db), s: Settings = Depends(get_settings)):
+    user = _verified_user(db, body.email, body.password, request, s)
+    if user.totp_enabled:
+        raise HTTPException(409, "An authenticator app is already set up. Ask an administrator to reset it.")
+    if not user.totp_secret_enc:
+        raise HTTPException(409, "Start the authenticator set-up first.")
+    if not security.verify_totp(security.decrypt_secret(user.totp_secret_enc, s), body.totp_code):
+        _register_failure(user, s)
+        _audit(db, "login_totp_failed", user.email, request)
+        db.commit()
+        raise HTTPException(401, "That code was not correct. Check the time on your phone and try again.")
+    user.totp_enabled = True
+    user.failed_attempts = 0
+    _audit(db, "totp_enrolled", user.email, request)
+    db.commit()
+    return {"ok": True}
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@router.post("/change-password")
+def change_password(body: ChangePasswordIn, request: Request, response: Response, db: Session = Depends(get_db),
+                    s: Settings = Depends(get_settings), user: User = Depends(current_user)):
+    if not security.verify_password(body.current_password, user.password_hash, s):
+        _register_failure(user, s)
+        _audit(db, "password_change_failed", user.email, request)
+        db.commit()
+        raise HTTPException(401, "Your current password is not correct.")
+    problems = security.password_problems(body.new_password, user.email, s)
+    if body.new_password == body.current_password:
+        problems.append("Choose a password you have not used just now.")
+    if problems:
+        raise HTTPException(422, {"password": problems})
+    user.password_hash = security.hash_password(body.new_password, s)
+    user.password_changed_at = _now()
+    revoke_sessions(db, user.id)
+    _audit(db, "password_changed", user.email, request)
+    db.commit()
+    response.delete_cookie(ACCESS_COOKIE, path="/")
+    response.delete_cookie(REFRESH_COOKIE, path="/auth")
+    return {"ok": True, "signed_out": True}

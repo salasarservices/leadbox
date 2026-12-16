@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     storage_local_dir: str = "blobs"
     policy_bucket: str = ""
     policy_max_mb: int = 10
+    app_url: str = ""                               # e.g. https://leadbox.example; used to build invite links
+    invite_hours: int = 72
 
 
 @lru_cache
