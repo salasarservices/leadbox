@@ -55,6 +55,18 @@ def test_transform_full_lead():
     assert b.policy.sha256 == hashlib.sha256(PDF).hexdigest() and b.policy.data == PDF
 
 
+def test_repeated_and_blank_comments_are_kept_but_hidden():
+    doc = {**sample_leads()[1], "notes": [
+        {"noteId": "a", "text": "call back", "createdBy": "Asha", "createdAt": dt(2025, 11, 5)},
+        {"noteId": "b", "text": " call back ", "createdBy": "asha", "createdAt": dt(2025, 11, 6)},   # repeat
+        {"noteId": "c", "text": "call back", "createdBy": "ravi", "createdAt": dt(2025, 11, 7)},       # other author
+        {"noteId": "d", "text": "   ", "createdBy": "asha", "createdAt": dt(2025, 11, 8)},             # blank
+    ]}
+    b = transform_lead(doc)
+    assert len(b.comments) == 4                                   # nothing is dropped
+    assert [c["is_hidden"] for c in b.comments] == [False, True, False, True]
+
+
 def test_transform_minimal_and_status_normalisation():
     b = transform_lead(sample_leads()[1])
     assert b.lead["status"] == "lost" and b.comments == [] and b.policy is None

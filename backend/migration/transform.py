@@ -167,6 +167,12 @@ def transform_lead(doc: dict) -> LeadBundle:
             ],
         })
 
+    seen: set[tuple[str, str]] = set()   # same rule as the old app's dedupe_notes()
+    for c in comments:
+        key = (c["body"].strip(), (c["created_by"] or "").strip().lower())
+        c["is_hidden"] = (not key[0]) or key in seen
+        seen.add(key)
+
     allocations = [
         {"seq": i, "from_name": clean(r.get("from")), "to_name": clean(r.get("to")),
          "edited_by": clean(r.get("editedBy")), "edited_at": utc(r.get("editedAt"))}

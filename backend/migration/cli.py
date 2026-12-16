@@ -74,6 +74,7 @@ def _expected(src: Path) -> dict:
         b = transform_lead(doc)
         exp["leads"] += 1
         exp["comments"] += len(b.comments)
+        exp["visible_comments"] = exp.get("visible_comments", 0) + sum(1 for c in b.comments if not c["is_hidden"])
         exp["comment_edits"] += sum(len(c["edits"]) for c in b.comments)
         exp["allocations"] += len(b.allocations)
         exp["policy_files"] += 1 if b.policy else 0

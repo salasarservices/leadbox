@@ -84,6 +84,9 @@ def reconcile(db: Session, expected: dict, store: BlobStore | None = None) -> li
         "policy_files": db.scalar(select(func.count()).select_from(PolicyDocument)),
         "archive_snapshots": db.scalar(select(func.count()).select_from(ArchiveSnapshot)),
     }
+    if "visible_comments" in expected:
+        actual["visible_comments"] = db.scalar(
+            select(func.count()).select_from(LeadComment).where(LeadComment.is_hidden.is_(False)))
     for k, v in actual.items():
         if k in expected and expected[k] != v:
             fails.append(f"{k}: source={expected[k]} target={v}")

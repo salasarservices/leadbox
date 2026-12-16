@@ -129,6 +129,9 @@ class LeadComment(Base):
     body: Mapped[str] = mapped_column(Text)
     created_by: Mapped[str | None] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Set for comments the old app never displayed (blank, or a repeat of the same text by the
+    # same author on the same lead). Kept so the migration is lossless; hidden in the new UI.
+    is_hidden: Mapped[bool] = mapped_column(Boolean, default=False)
     lead: Mapped[Lead] = relationship(back_populates="comments")
     edits: Mapped[list["LeadCommentEdit"]] = relationship(
         back_populates="comment", cascade="all, delete-orphan", order_by="LeadCommentEdit.edited_at")
