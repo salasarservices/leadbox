@@ -14,7 +14,7 @@ variable "env" {
 
 variable "region" {
   type        = string
-  default     = "asia-south1" # Mumbai [TO CONFIRM]
+  default     = "asia-south1" # Mumbai (confirmed 16 December 2026)
   description = "Primary region for all resources."
 }
 
