@@ -64,3 +64,48 @@ td b{color:var(--blue)}
 .board{overflow-x:auto;padding-bottom:8px}
 @media(max-width:1180px){.grid.board{grid-template-columns:repeat(5,minmax(240px,1fr))!important}}
 @media(max-width:1180px){.grid:not(.board)>.card:last-child:nth-child(odd){grid-column:1/-1}}
+
+/* ===== Glass + gradient theme (overrides the flat theme above) =====
+   Rules kept: the brand gradient is used for headers, active items, buttons and chart marks (white text on it);
+   body copy always sits on near-white frosted glass, never on the gradient itself. */
+:root{--grad:linear-gradient(135deg,#7AC143 0%,#0070C0 52%,#1A3A8F 100%);--grad-soft:linear-gradient(135deg,rgba(122,193,67,.9),rgba(0,112,192,.9));
+ --glass:rgba(255,255,255,.66);--glass-strong:rgba(255,255,255,.82);--glass-line:rgba(255,255,255,.78);
+ --tint:rgba(26,58,143,.07);--line:rgba(26,58,143,.10);
+ --shadow:0 12px 36px rgba(26,58,143,.12),0 2px 8px rgba(26,58,143,.06),inset 0 1px 0 rgba(255,255,255,.9)}
+body{background:#EEF3FA;background-image:
+  radial-gradient(900px 520px at 6% -8%,rgba(122,193,67,.34),transparent 62%),
+  radial-gradient(820px 560px at 98% 4%,rgba(0,112,192,.28),transparent 60%),
+  radial-gradient(900px 640px at 55% 108%,rgba(26,58,143,.24),transparent 62%);
+  background-attachment:fixed}
+.side{background:var(--glass);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);border-right:1px solid var(--glass-line)}
+.top{background:rgba(255,255,255,.55);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);border-bottom:1px solid var(--glass-line)}
+.card,.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+  border:1px solid var(--glass-line);box-shadow:var(--shadow)}
+.card{position:relative}
+.card.kpi-card::before,.grid>.card:first-child:not(.nokpi)::before{content:none}
+.nav a.on{background:var(--grad);box-shadow:0 8px 20px rgba(0,112,192,.35)}
+.nav a:hover:not(.on){background:rgba(255,255,255,.6)}
+.btn{background:rgba(255,255,255,.72);backdrop-filter:blur(10px);border-color:var(--glass-line);box-shadow:0 2px 8px rgba(26,58,143,.08)}
+.btn.p{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 8px 20px rgba(0,112,192,.35)}
+.btn.g{background:linear-gradient(135deg,#7AC143,#4f9e2a);border-color:transparent}
+.search{background:rgba(255,255,255,.62);border-color:var(--glass-line);backdrop-filter:blur(10px)}
+.me{background:rgba(255,255,255,.6);border-color:var(--glass-line)}
+th{background:rgba(26,58,143,.07)}
+tr:hover td{background:rgba(255,255,255,.55)}
+td{border-top-color:rgba(26,58,143,.08)}
+.av{background:linear-gradient(135deg,#0070C0,#1A3A8F)}.av.g{background:linear-gradient(135deg,#9AD66A,#5AA02B)}.av.b{background:linear-gradient(135deg,#1A3A8F,#0A2468)}
+.s-closed{background:linear-gradient(135deg,#7AC143,#4f9e2a)}
+.pill{backdrop-filter:blur(6px)}
+.note{background:rgba(255,255,255,.55);backdrop-filter:blur(14px)}
+.seg{background:rgba(255,255,255,.55);border-color:var(--glass-line);backdrop-filter:blur(12px)}
+.seg button.on{background:var(--grad);box-shadow:0 6px 16px rgba(0,112,192,.35)}
+.kpi-val{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* page title strip: full-bleed gradient with white heading text only */
+.head h1{color:var(--blue)}
+/* inline-styled pieces in the pages */
+[style*="background:#fff"]{background:var(--glass-strong)!important;backdrop-filter:blur(10px)}
+[style*="background:var(--paper)"]{background:rgba(255,255,255,.55)!important}
+[style*="background:var(--tint)"][style*="border-radius:15px"]{background:rgba(255,255,255,.38)!important;backdrop-filter:blur(14px);border:1px solid var(--glass-line)}
+#tip{background:var(--grad)}
+@supports not (backdrop-filter:blur(1px)){.card,.side,.top{background:rgba(255,255,255,.92)}}
+@media(prefers-reduced-transparency:reduce){.card,.side,.top,.btn,.seg{backdrop-filter:none;background:#fff}}

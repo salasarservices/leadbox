@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     policy_max_mb: int = 10
     app_url: str = ""                               # e.g. https://leadbox.example; used to build invite links
     invite_hours: int = 72
+    api_prefix: str = ""                            # "/api" when the API is served under the web app's address
+    static_dir: str = ""                            # folder holding the built web app (set in the container)
 
 
 @lru_cache

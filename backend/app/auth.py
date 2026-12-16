@@ -53,7 +53,7 @@ def _issue_refresh(db: Session, user: User, s: Settings, request: Request, famil
 def _set_cookies(resp: Response, access: str, refresh: str, s: Settings) -> None:
     common = dict(httponly=True, secure=s.cookie_secure, samesite="strict")
     resp.set_cookie(ACCESS_COOKIE, access, max_age=s.access_token_minutes * 60, path="/", **common)
-    resp.set_cookie(REFRESH_COOKIE, refresh, max_age=s.refresh_token_days * 86400, path="/auth", **common)
+    resp.set_cookie(REFRESH_COOKIE, refresh, max_age=s.refresh_token_days * 86400, path=f"{s.api_prefix}/auth", **common)
 
 
 def current_user(request: Request, db: Session = Depends(get_db), s: Settings = Depends(get_settings)) -> User:
@@ -175,7 +175,7 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db),
 
 
 @router.post("/logout")
-def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+def logout(request: Request, response: Response, db: Session = Depends(get_db), s: Settings = Depends(get_settings)):
     raw = request.cookies.get(REFRESH_COOKIE)
     row = db.scalar(select(AuthToken).where(AuthToken.token_hash == security.hash_token(raw or "")))
     if row:
@@ -183,7 +183,7 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
                    .values(revoked_at=_now()))
         db.commit()
     response.delete_cookie(ACCESS_COOKIE, path="/")
-    response.delete_cookie(REFRESH_COOKIE, path="/auth")
+    response.delete_cookie(REFRESH_COOKIE, path=f"{s.api_prefix}/auth")
     return {"ok": True}
 
 
@@ -306,5 +306,5 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
     _audit(db, "password_changed", user.email, request)
     db.commit()
     response.delete_cookie(ACCESS_COOKIE, path="/")
-    response.delete_cookie(REFRESH_COOKIE, path="/auth")
+    response.delete_cookie(REFRESH_COOKIE, path=f"{s.api_prefix}/auth")
     return {"ok": True, "signed_out": True}
