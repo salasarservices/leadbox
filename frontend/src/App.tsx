@@ -5,6 +5,7 @@ import Layout from "./components/Layout";
 import AcceptInvite from "./pages/AcceptInvite";
 import ComingSoon from "./pages/ComingSoon";
 import Leads from "./pages/Leads";
+import Users from "./pages/Users";
 import Dashboard from "./pages/Dashboard";
 import Enrol from "./pages/Enrol";
 import Login from "./pages/Login";
@@ -36,7 +37,7 @@ export default function App() {
               <Route path="/archive" element={<Leads archived />} />
             </Route>
             <Route element={<Protected min="admin" />}>
-              <Route path="/users" element={<ComingSoon title="Users & roles" />} />
+              <Route path="/users" element={<Users />} />
               <Route path="/audit" element={<ComingSoon title="Audit log" />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
