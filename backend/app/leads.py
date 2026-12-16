@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 
 from .auth import current_user, require_role
 from .db import get_db
-from .models import AuditLog, Lead, LeadAllocation, LeadComment, PolicyDocument, User
+from .log import audit_event
+from .models import AuditLog, Lead, LeadAllocation, LeadComment, User
 
 router = APIRouter(prefix="/leads", tags=["leads"])
 
@@ -48,7 +49,7 @@ def next_serial(db: Session, lead_date: date) -> int:
 
 
 def ist_midnight_utc(d: date) -> datetime:
-    return datetime(d.year, d.month, d.day, tzinfo=IST).astimezone(timezone.utc)
+    return datetime(d.year, d.month, d.day, tzinfo=IST).astimezone(UTC)
 
 
 # ---------------------------------------------------------------- schemas
@@ -142,13 +143,15 @@ class LeadPage(BaseModel):
 
 def _detail(lead: Lead) -> LeadDetail:
     out = LeadDetail.model_validate(lead)
-    out.comments = [CommentOut.model_validate(c) for c in lead.comments if not c.is_hidden]
+    from .comments import visible_newest_first  # local import avoids a circular import
+    out.comments = [CommentOut.model_validate(c) for c in visible_newest_first(lead)]   # newest first, as in the old app
     return out
 
 
 def _audit(db: Session, user: User, request: Request, action: str, lead: Lead, **detail) -> None:
-    db.add(AuditLog(actor_email=user.email, action=action, entity="lead", entity_id=lead.lead_id,
-                    ip=request.client.host if request.client else None, detail=detail))
+    ip = request.client.host if request.client else None
+    db.add(AuditLog(actor_email=user.email, action=action, entity="lead", entity_id=lead.lead_id, ip=ip, detail=detail))
+    audit_event(action, user.email, ip, lead=lead.lead_id, **{k: v for k, v in detail.items() if k not in ("body", "edits")})
 
 
 def _get_lead(db: Session, lead_pk: uuid.UUID) -> Lead:
@@ -212,7 +215,7 @@ def get_lead(lead_pk: uuid.UUID, db: Session = Depends(get_db), user: User = Dep
 
 @router.post("", response_model=LeadDetail, status_code=201)
 def create_lead(body: LeadIn, request: Request, db: Session = Depends(get_db), user: User = Depends(require_role(*WRITERS))):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for _ in range(5):  # unique lead_id is the guard; retry if two people save at once
         serial = next_serial(db, body.lead_date)
         lead = Lead(
@@ -249,7 +252,7 @@ def update_lead(lead_pk: uuid.UUID, body: LeadIn, request: Request, db: Session 
     lead = _get_lead(db, lead_pk)
     if lead.is_archived:
         raise HTTPException(409, "Restore this lead before editing it.")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     prev_alloc, next_alloc = lead.allocated_to_name, body.allocated_to_name
     # Allocation history is written only when an existing assignee changes to a different one (old rule).
     if prev_alloc and next_alloc and prev_alloc.strip().lower() != next_alloc.strip().lower():
@@ -277,7 +280,7 @@ def update_lead(lead_pk: uuid.UUID, body: LeadIn, request: Request, db: Session 
 def archive_lead(lead_pk: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(require_role(*ADMINS))):
     lead = _get_lead(db, lead_pk)
     if not lead.is_archived:
-        lead.is_archived, lead.archived_at, lead.archived_by = True, datetime.now(timezone.utc), user.email
+        lead.is_archived, lead.archived_at, lead.archived_by = True, datetime.now(UTC), user.email
         _audit(db, user, request, "lead_archived", lead)
         db.commit()
     return _detail(lead)
@@ -288,7 +291,7 @@ def restore_lead(lead_pk: uuid.UUID, request: Request, db: Session = Depends(get
     lead = _get_lead(db, lead_pk)
     if lead.is_archived:
         lead.is_archived, lead.archived_at, lead.archived_by = False, None, None
-        lead.updated_at = datetime.now(timezone.utc)
+        lead.updated_at = datetime.now(UTC)
         _audit(db, user, request, "lead_restored", lead)
         db.commit()
     return _detail(lead)

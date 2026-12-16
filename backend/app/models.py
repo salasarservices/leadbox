@@ -7,12 +7,23 @@ history, policy copy, archive) maps losslessly. Source identifiers are kept
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    JSON, BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index,
-    Integer, Numeric, String, Text, Uuid,
+    JSON,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    Uuid,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -21,7 +32,7 @@ JsonType = JSON().with_variant(JSONB(), "postgresql")
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Base(DeclarativeBase):
@@ -112,11 +123,11 @@ class Lead(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
-    comments: Mapped[list["LeadComment"]] = relationship(
+    comments: Mapped[list[LeadComment]] = relationship(
         back_populates="lead", cascade="all, delete-orphan", order_by="LeadComment.created_at")
-    allocations: Mapped[list["LeadAllocation"]] = relationship(
+    allocations: Mapped[list[LeadAllocation]] = relationship(
         back_populates="lead", cascade="all, delete-orphan", order_by="LeadAllocation.seq")
-    documents: Mapped[list["PolicyDocument"]] = relationship(
+    documents: Mapped[list[PolicyDocument]] = relationship(
         back_populates="lead", cascade="all, delete-orphan")
 
 
@@ -133,7 +144,7 @@ class LeadComment(Base):
     # same author on the same lead). Kept so the migration is lossless; hidden in the new UI.
     is_hidden: Mapped[bool] = mapped_column(Boolean, default=False)
     lead: Mapped[Lead] = relationship(back_populates="comments")
-    edits: Mapped[list["LeadCommentEdit"]] = relationship(
+    edits: Mapped[list[LeadCommentEdit]] = relationship(
         back_populates="comment", cascade="all, delete-orphan", order_by="LeadCommentEdit.edited_at")
 
 

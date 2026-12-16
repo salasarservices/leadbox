@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from cryptography.fernet import Fernet
@@ -29,7 +29,7 @@ def env(monkeypatch):
             yield s
     app.dependency_overrides[get_db] = _db
     with Session(engine) as db:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         for email, role in (("mgr@salasarservices.com", "manager"), ("view@salasarservices.com", "viewer")):
             db.add(User(email=email, role=role, password_hash=security.hash_password(PW, S), email_verified_at=now))
         # admins must have an authenticator app
@@ -78,7 +78,7 @@ def test_lead_ids_follow_monthly_serial_in_ist(env):
     # continues after migrated data
     with Session(env) as db:
         db.add(Lead(lead_id="SL40JAN26", lead_date=datetime(2026, 1, 5).date(),
-                    lead_date_utc=datetime(2026, 1, 4, 18, 30, tzinfo=timezone.utc), status="fresh"))
+                    lead_date_utc=datetime(2026, 1, 4, 18, 30, tzinfo=UTC), status="fresh"))
         db.commit()
     assert new_lead(mgr, lead_date="2026-01-20").json()["lead_id"] == "SL41JAN26"
 
@@ -178,7 +178,7 @@ def test_hidden_comments_not_returned(env):
     pk = new_lead(mgr, comment="visible").json()["id"]
     with Session(env) as db:
         import uuid
-        db.add(LeadComment(lead_pk=uuid.UUID(pk), body="visible", created_by="x", created_at=datetime.now(timezone.utc), is_hidden=True))
+        db.add(LeadComment(lead_pk=uuid.UUID(pk), body="visible", created_by="x", created_at=datetime.now(UTC), is_hidden=True))
         db.commit()
     assert [c["body"] for c in mgr.get(f"/leads/{pk}").json()["comments"]] == ["visible"]
 

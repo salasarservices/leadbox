@@ -8,8 +8,8 @@ from typing import Protocol
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import (ArchiveSnapshot, Lead, LeadAllocation, LeadComment, LeadCommentEdit,
-                        PolicyDocument, User)
+from app.models import ArchiveSnapshot, Lead, LeadAllocation, LeadComment, LeadCommentEdit, PolicyDocument, User
+
 from .transform import LeadBundle
 
 

@@ -60,7 +60,7 @@ def _read(path: Path):
 
 def _verify_export(src: Path) -> dict:
     manifest = json.loads((src / "manifest.json").read_text())
-    for key, m in manifest.items():
+    for m in manifest.values():
         if _sha256(src / m["file"]) != m["sha256"]:
             raise SystemExit(f"Export file {m['file']} does not match its manifest checksum. Aborting.")
     return manifest
@@ -84,8 +84,10 @@ def _expected(src: Path) -> dict:
 
 def cmd_load(src: Path, blobs: Path, email_map_file: Path | None) -> int:
     from sqlalchemy.orm import Session
+
     from app.db import get_engine
     from app.models import Base
+
     from .load import LocalBlobStore, load_archive, load_lead, load_user
     from .transform import transform_archive, transform_lead, transform_user
 
@@ -113,7 +115,9 @@ def cmd_load(src: Path, blobs: Path, email_map_file: Path | None) -> int:
 
 def cmd_reconcile(src: Path, blobs: Path) -> int:
     from sqlalchemy.orm import Session
+
     from app.db import get_engine
+
     from .load import LocalBlobStore, reconcile
 
     _verify_export(src)
@@ -126,7 +130,8 @@ def cmd_reconcile(src: Path, blobs: Path) -> int:
 def main() -> int:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
-    e = sub.add_parser("export"); e.add_argument("--out", type=Path, required=True)
+    e = sub.add_parser("export")
+    e.add_argument("--out", type=Path, required=True)
     for name in ("load", "reconcile"):
         s = sub.add_parser(name)
         s.add_argument("--src", type=Path, required=True)

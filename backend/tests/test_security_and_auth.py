@@ -1,3 +1,5 @@
+from datetime import UTC
+
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
@@ -61,9 +63,9 @@ def client(monkeypatch):
             yield s
     app.dependency_overrides[get_db] = _db
     with Session(engine) as db:
-        from datetime import datetime, timezone
+        from datetime import datetime
         db.add(User(email="asha@salasarservices.com", role="manager", is_active=True,
-                    password_hash=security.hash_password(GOOD_PW, S), email_verified_at=datetime.now(timezone.utc)))
+                    password_hash=security.hash_password(GOOD_PW, S), email_verified_at=datetime.now(UTC)))
         db.commit()
     yield TestClient(app, base_url="http://testserver")
     app.dependency_overrides.clear()
@@ -126,12 +128,12 @@ def test_admin_without_totp_cannot_sign_in(client):
 
 def test_accept_invite_sets_password_once(client):
     token, digest = security.new_token()
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
     with Session(get_engine()) as db:
         db.add(User(email="new@salasarservices.com", role="viewer"))
         db.flush()
         uid = db.query(User).filter_by(email="new@salasarservices.com").one().id
-        db.add(AuthToken(user_id=uid, kind="invite", token_hash=digest, expires_at=datetime.now(timezone.utc) + timedelta(days=1)))
+        db.add(AuthToken(user_id=uid, kind="invite", token_hash=digest, expires_at=datetime.now(UTC) + timedelta(days=1)))
         db.commit()
     assert client.post("/auth/accept-invite", json={"token": token, "password": "weak"}).status_code == 422
     assert client.post("/auth/accept-invite", json={"token": token, "password": GOOD_PW}).status_code == 200

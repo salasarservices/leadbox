@@ -6,7 +6,7 @@ import binascii
 import hashlib
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -26,7 +26,7 @@ def utc(value: Any) -> datetime | None:
     if value is None:
         return None
     if isinstance(value, datetime):
-        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
     return None
 
 
@@ -203,5 +203,5 @@ def transform_user(doc: dict, email_map: dict[str, str]) -> tuple[dict | None, s
     return {
         "email": email.lower(), "legacy_username": username, "role": role,
         "is_active": bool(doc.get("isActive", True)), "created_by": clean(doc.get("createdBy")),
-        "created_at": utc(doc.get("createdAt")) or datetime.now(timezone.utc),
+        "created_at": utc(doc.get("createdAt")) or datetime.now(UTC),
     }, None

@@ -1,7 +1,7 @@
 """Migration tests use synthetic documents only (no real client data)."""
 import base64
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
@@ -14,7 +14,7 @@ PDF = b"%PDF-1.4 synthetic test bytes \x00\xff"
 
 
 def dt(*a):
-    return datetime(*a, tzinfo=timezone.utc)
+    return datetime(*a, tzinfo=UTC)
 
 
 def sample_leads():

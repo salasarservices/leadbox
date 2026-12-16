@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from . import security
 from .config import Settings, get_settings
 from .db import get_db
+from .log import audit_event
 from .models import AuditLog, AuthToken, User
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -21,15 +22,17 @@ ACCESS_COOKIE, REFRESH_COOKIE = "lb_access", "lb_refresh"
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _aware(dt: datetime | None) -> datetime | None:
-    return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def _audit(db: Session, action: str, email: str | None, request: Request, **detail) -> None:
-    db.add(AuditLog(actor_email=email, action=action, ip=request.client.host if request.client else None, detail=detail))
+    ip = request.client.host if request.client else None
+    db.add(AuditLog(actor_email=email, action=action, ip=ip, detail=detail))
+    audit_event(action, email, ip, **detail)
 
 
 def _issue_access(user: User, s: Settings) -> str:
@@ -94,7 +97,8 @@ def login(body: LoginIn, request: Request, response: Response,
     ok = security.verify_password(body.password, user.password_hash if user else None, s)
 
     if locked:
-        _audit(db, "login_blocked_locked", email, request); db.commit()
+        _audit(db, "login_blocked_locked", email, request)
+        db.commit()
         raise HTTPException(429, "Too many attempts. Try again later.")
     if not (user and ok and user.is_active and user.email_verified_at):
         if user:
@@ -102,7 +106,8 @@ def login(body: LoginIn, request: Request, response: Response,
             if user.failed_attempts >= s.max_failed_attempts:
                 user.locked_until = _now() + timedelta(minutes=s.lockout_minutes)
                 user.failed_attempts = 0
-        _audit(db, "login_failed", email, request); db.commit()
+        _audit(db, "login_failed", email, request)
+        db.commit()
         raise HTTPException(401, GENERIC_FAIL)
 
     if user.totp_enabled:
@@ -110,7 +115,8 @@ def login(body: LoginIn, request: Request, response: Response,
         if not body.totp_code:
             raise HTTPException(401, "Authenticator code required.")
         if not security.verify_totp(secret, body.totp_code):
-            _audit(db, "login_totp_failed", email, request); db.commit()
+            _audit(db, "login_totp_failed", email, request)
+            db.commit()
             raise HTTPException(401, GENERIC_FAIL)
     elif user.role == "admin":
         raise HTTPException(403, "Admins must enrol an authenticator app before signing in.")
@@ -119,7 +125,8 @@ def login(body: LoginIn, request: Request, response: Response,
     if security.needs_rehash(user.password_hash):
         user.password_hash = security.hash_password(body.password, s)
     refresh = _issue_refresh(db, user, s, request)
-    _audit(db, "login_ok", email, request); db.commit()
+    _audit(db, "login_ok", email, request)
+    db.commit()
     _set_cookies(response, _issue_access(user, s), refresh, s)
     return {"email": user.email, "role": user.role, "full_name": user.full_name}
 
@@ -134,7 +141,8 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db),
         # A rotated token was replayed: revoke the whole family.
         db.execute(update(AuthToken).where(AuthToken.family_id == row.family_id, AuthToken.revoked_at.is_(None))
                    .values(revoked_at=_now()))
-        _audit(db, "refresh_reuse_detected", None, request, family=str(row.family_id)); db.commit()
+        _audit(db, "refresh_reuse_detected", None, request, family=str(row.family_id))
+        db.commit()
         raise HTTPException(401, "Session expired.")
     user = db.get(User, row.user_id)
     if _aware(row.expires_at) < _now() or not user or not user.is_active:
@@ -177,7 +185,8 @@ def accept_invite(body: AcceptInviteIn, request: Request, db: Session = Depends(
     user.password_hash = security.hash_password(body.password, s)
     user.password_changed_at = user.email_verified_at = _now()
     row.used_at = _now()
-    _audit(db, "invite_accepted", user.email, request); db.commit()
+    _audit(db, "invite_accepted", user.email, request)
+    db.commit()
     return {"ok": True}
 
 
