@@ -151,7 +151,35 @@ def _detail(lead: Lead) -> LeadDetail:
 def _audit(db: Session, user: User, request: Request, action: str, lead: Lead, **detail) -> None:
     ip = request.client.host if request.client else None
     db.add(AuditLog(actor_email=user.email, action=action, entity="lead", entity_id=lead.lead_id, ip=ip, detail=detail))
-    audit_event(action, user.email, ip, lead=lead.lead_id, **{k: v for k, v in detail.items() if k not in ("body", "edits")})
+    safe = {k: v for k, v in detail.items() if k not in ("body", "edits", "changes")}
+    if "changes" in detail:  # values can hold client details: they stay in the database, only names go to the log
+        safe["changed_fields"] = sorted(detail["changes"])
+    audit_event(action, user.email, ip, lead=lead.lead_id, **safe)
+
+
+TRACKED = ("lead_date", "company_name", "contact_name", "contact_email", "contact_phone", "product_type",
+           "status", "allocated_to_name", "net_premium", "brokerage_received")
+
+
+def _plain(v) -> str | None:
+    """Comparable, JSON-safe form: dates as YYYY-MM-DD, money as 250000.00, blanks as None."""
+    if v is None or v == "":
+        return None
+    if isinstance(v, Decimal):
+        return f"{v.quantize(Decimal('0.01'))}"
+    if isinstance(v, (date, datetime)):
+        return v.isoformat()[:10]
+    return str(v)
+
+
+def diff_lead(lead: Lead, body: LeadIn) -> dict[str, dict[str, str | None]]:
+    """{field: {"from": old, "to": new}} for each tracked field whose value actually changes."""
+    out = {}
+    for f in TRACKED:
+        old, new = _plain(getattr(lead, f)), _plain(getattr(body, f))
+        if old != new:
+            out[f] = {"from": old, "to": new}
+    return out
 
 
 def _get_lead(db: Session, lead_pk: uuid.UUID) -> Lead:
@@ -213,6 +241,46 @@ def get_lead(lead_pk: uuid.UUID, db: Session = Depends(get_db), user: User = Dep
     return _detail(_get_lead(db, lead_pk))
 
 
+class HistoryEntry(BaseModel):
+    at: datetime
+    action: str
+    actor: str | None
+    actor_name: str | None
+    changes: dict[str, dict[str, str | None]] = {}
+    changes_recorded: bool = False   # False for entries written before field-level tracking existed
+    note: str | None = None
+
+
+def _history_note(action: str, d: dict) -> str | None:
+    """A short, safe line. Deleted comment text and file checksums are never shown here."""
+    if action == "lead_updated":
+        bits = []
+        if d.get("comment_added"):
+            bits.append("added a comment")
+        if d.get("policy_files_detached"):
+            bits.append("policy copy detached (status left Closed)")
+        return "; ".join(bits) or None
+    if action in ("policy_uploaded", "policy_downloaded"):
+        return d.get("file")
+    if action == "policy_deleted":
+        return ", ".join(d.get("files") or []) or None
+    return None
+
+
+@router.get("/{lead_pk}/history", response_model=list[HistoryEntry])
+def lead_history(lead_pk: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Every recorded action on this lead in the new app, newest first, with who did it."""
+    lead = _get_lead(db, lead_pk)
+    rows = db.scalars(select(AuditLog).where(AuditLog.entity == "lead", AuditLog.entity_id == lead.lead_id)
+                      .order_by(AuditLog.at.desc(), AuditLog.id.desc()).limit(500)).all()
+    actors = {r.actor_email for r in rows if r.actor_email}
+    names = dict(db.execute(select(User.email, User.full_name).where(User.email.in_(actors))).all()) if actors else {}
+    return [HistoryEntry(at=r.at if r.at.tzinfo else r.at.replace(tzinfo=UTC), action=r.action, actor=r.actor_email,
+                         actor_name=names.get(r.actor_email), changes=(r.detail or {}).get("changes") or {},
+                         changes_recorded="changes" in (r.detail or {}),
+                         note=_history_note(r.action, r.detail or {})) for r in rows]
+
+
 @router.post("", response_model=LeadDetail, status_code=201)
 def create_lead(body: LeadIn, request: Request, db: Session = Depends(get_db), user: User = Depends(require_role(*WRITERS))):
     now = datetime.now(UTC)
@@ -255,6 +323,7 @@ def update_lead(lead_pk: uuid.UUID, body: LeadIn, request: Request, db: Session 
     if lead.is_archived:
         raise HTTPException(409, "Restore this lead before editing it.")
     now = datetime.now(UTC)
+    changes = diff_lead(lead, body)
     prev_alloc, next_alloc = lead.allocated_to_name, body.allocated_to_name
     # Allocation history is written only when an existing assignee changes to a different one (old rule).
     if prev_alloc and next_alloc and prev_alloc.strip().lower() != next_alloc.strip().lower():
@@ -273,7 +342,8 @@ def update_lead(lead_pk: uuid.UUID, body: LeadIn, request: Request, db: Session 
     if body.comment:
         lead.comments.append(LeadComment(body=body.comment, created_by=user.email, created_at=now))
     lead.updated_at = now
-    _audit(db, user, request, "lead_updated", lead, policy_files_detached=removed)
+    _audit(db, user, request, "lead_updated", lead, changes=changes, comment_added=bool(body.comment),
+           policy_files_detached=removed)
     db.commit()
     return _detail(lead)
 

@@ -70,7 +70,7 @@ export default function Leads({ archived = false }: { archived?: boolean }) {
         {(status !== "all" || month || q) && <button className="btn" onClick={() => { setBox(""); setSp(selected ? { lead: selected } : {}, { replace: true }); }}>Clear filters</button>}
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: selected ? "minmax(0,1fr) 340px" : "minmax(0,1fr)" }}>
+      <div className="grid" style={{ gridTemplateColumns: selected ? "minmax(0,1fr) 372px" : "minmax(0,1fr)" }}>
         <div className="card" style={{ padding: 0, overflow: "hidden" }}>
           {list.isError && <div className="empty" role="alert"><b>The leads could not be loaded.</b> <button className="btn" onClick={() => void list.refetch()}>Try again</button></div>}
           {list.isLoading && <p className="empty" role="status">Loading leads…</p>}

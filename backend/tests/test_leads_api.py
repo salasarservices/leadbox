@@ -200,3 +200,47 @@ def test_lead_id_collision_is_retried_not_a_server_error(env, monkeypatch):
     monkeypatch.setattr(leads_module, "next_serial", racing)
     r = new_lead(mgr)
     assert r.status_code == 201 and r.json()["lead_id"] == "SL02NOV26" and len(calls) == 2
+
+
+def test_every_edit_records_old_and_new_values(env, capsys):
+    c = login("mgr@salasarservices.com")
+    lead = new_lead(c, company_name="Sample Co", status="allocated", allocated_to_name="Karan D.", net_premium="250000").json()
+    base = {"lead_date": "2026-11-05", "contact_name": "A Person", "contact_phone": "90000 00000",
+            "company_name": "Sample Co", "status": "allocated", "allocated_to_name": "Karan D.", "net_premium": "250000.00"}
+    capsys.readouterr()
+    r = c.patch(f"/leads/{lead['id']}", json={**base, "status": "interested", "allocated_to_name": "Riya M.",
+                                              "net_premium": "300000", "contact_phone": "91111 11111", "comment": "Quote sent"})
+    assert r.status_code == 200
+    log_line = capsys.readouterr().out
+    assert "91111" not in log_line and "Riya" not in log_line            # values never reach Cloud Logging
+    assert '"changed_fields": ["allocated_to_name", "contact_phone", "net_premium", "status"]' in log_line
+
+    # saving again with nothing changed records an empty change set, not a false one
+    assert c.patch(f"/leads/{lead['id']}", json={**base, "status": "interested", "allocated_to_name": "Riya M.",
+                                                 "net_premium": "300000", "contact_phone": "91111 11111"}).status_code == 200
+
+    hist = login("view@salasarservices.com").get(f"/leads/{lead['id']}/history").json()   # viewers may read history
+    assert [h["action"] for h in hist] == ["lead_updated", "lead_updated", "lead_created"]
+    assert hist[0]["changes"] == {} and hist[0]["changes_recorded"] is True
+    assert hist[1]["changes"] == {
+        "status": {"from": "allocated", "to": "interested"},
+        "allocated_to_name": {"from": "Karan D.", "to": "Riya M."},
+        "net_premium": {"from": "250000.00", "to": "300000.00"},
+        "contact_phone": {"from": "90000 00000", "to": "91111 11111"},
+    }
+    assert hist[1]["note"] == "added a comment" and hist[1]["actor"] == "mgr@salasarservices.com"
+
+
+def test_history_shows_names_and_hides_deleted_comment_text(env):
+    with Session(env) as db:
+        u = db.query(User).filter_by(email="mgr@salasarservices.com").one()
+        u.full_name = "Sample Manager"
+        db.commit()
+    c = login("mgr@salasarservices.com")
+    lead = new_lead(c, comment="secret words").json()
+    adm = login("adm@salasarservices.com")
+    cid = adm.get(f"/leads/{lead['id']}").json()["comments"][0]["id"]
+    assert adm.delete(f"/leads/{lead['id']}/comments/{cid}").status_code in (200, 204)
+    hist = c.get(f"/leads/{lead['id']}/history").json()
+    assert hist[0]["action"] == "comment_deleted" and "secret" not in str(hist)
+    assert hist[-1]["actor_name"] == "Sample Manager"

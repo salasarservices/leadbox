@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
+import History from "./History";
 import LeadForm from "./LeadForm";
 import { api, ApiError, del, post, put } from "../api";
 import { can, useAuth } from "../auth";
@@ -7,7 +8,7 @@ import { ago, dateLong, fileSize, initials, money } from "../format";
 import type { LeadDetail } from "../types";
 import { StatusPill } from "./Status";
 
-type Tab = "details" | "comments" | "allocation" | "policy";
+type Tab = "details" | "comments" | "allocation" | "policy" | "history";
 
 function Fact({ k, v }: { k: string; v: string | null | undefined }) {
   return <div><div className="mut" style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".08em" }}>{k}</div>
@@ -111,7 +112,7 @@ export default function LeadPanel({ id, onClose }: { id: string; onClose(): void
   const [editing, setEditing] = useState(false);
   const q = useQuery({ queryKey: ["lead", id], queryFn: () => api<LeadDetail>(`/leads/${id}`) });
   const lead = q.data;
-  const tabs: [Tab, string][] = [["details", "Details"], ["comments", `Comments${lead ? ` ${lead.comments.length}` : ""}`], ["allocation", "Allocation"], ["policy", "Policy"]];
+  const tabs: [Tab, string][] = [["details", "Details"], ["comments", `Comments${lead ? ` ${lead.comments.length}` : ""}`], ["allocation", "Allocation"], ["policy", "Policy"], ["history", "History"]];
   return (
     <aside className="card" style={{ padding: 0, position: "sticky", top: 78, alignSelf: "start", overflow: "hidden" }} aria-label="Lead details">
       {q.isLoading && <p className="empty" role="status">Loading…</p>}
@@ -125,10 +126,10 @@ export default function LeadPanel({ id, onClose }: { id: string; onClose(): void
             <div style={{ marginTop: 6 }}><StatusPill s={lead.status} /></div>
           </div>
           <Actions lead={lead} onEdit={() => setEditing(true)} />
-          <div role="tablist" style={{ display: "flex", gap: 2, padding: "10px 12px 0", borderBottom: "1px solid var(--line)" }}>
+          <div role="tablist" style={{ display: "flex", gap: 0, padding: "10px 8px 0", borderBottom: "1px solid var(--line)", overflowX: "auto", scrollbarWidth: "none" }}>
             {tabs.map(([k, label]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                style={{ border: 0, background: "none", font: "inherit", padding: "7px 10px", fontWeight: 600, fontSize: 12, cursor: "pointer", color: tab === k ? "var(--blue)" : "var(--slate)", borderBottom: tab === k ? "2px solid var(--blue)" : "2px solid transparent" }}>{label}</button>))}
+                style={{ border: 0, background: "none", font: "inherit", padding: "7px 8px", whiteSpace: "nowrap", flex: "none", fontWeight: 600, fontSize: 12, cursor: "pointer", color: tab === k ? "var(--blue)" : "var(--slate)", borderBottom: tab === k ? "2px solid var(--blue)" : "2px solid transparent" }}>{label}</button>))}
           </div>
           {tab === "details" && (
             <div style={{ padding: "14px 18px 18px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 14px" }}>
@@ -150,6 +151,7 @@ export default function LeadPanel({ id, onClose }: { id: string; onClose(): void
                 </div>))}
             </div>)}
           {tab === "policy" && <Policy lead={lead} />}
+          {tab === "history" && <History leadId={lead.id} />}
           {editing && <LeadForm lead={lead} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
         </>)}
     </aside>
