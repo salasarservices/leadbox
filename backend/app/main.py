@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Request
 
-from . import audit, auth, comments, dashboard, leads, policy, users
+from . import audit, auth, comments, dashboard, leads, pipeline, policy, users
 
 app = FastAPI(title="LeadBox API", docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(auth.router)
@@ -10,6 +10,7 @@ app.include_router(policy.router)
 app.include_router(dashboard.router)
 app.include_router(users.router)
 app.include_router(audit.router)
+app.include_router(pipeline.router)
 
 
 @app.middleware("http")

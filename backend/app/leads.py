@@ -322,6 +322,14 @@ def update_lead(lead_pk: uuid.UUID, body: LeadIn, request: Request, db: Session 
     lead = _get_lead(db, lead_pk)
     if lead.is_archived:
         raise HTTPException(409, "Restore this lead before editing it.")
+    apply_update(db, user, request, lead, body)
+    db.commit()
+    return _detail(lead)
+
+
+def apply_update(db: Session, user: User, request: Request, lead: Lead, body: LeadIn) -> None:
+    """Every lead edit goes through here (the edit form and the pipeline board), so the rules and the audit
+    trail are identical whichever screen made the change. The caller commits."""
     now = datetime.now(UTC)
     changes = diff_lead(lead, body)
     prev_alloc, next_alloc = lead.allocated_to_name, body.allocated_to_name
@@ -344,8 +352,6 @@ def update_lead(lead_pk: uuid.UUID, body: LeadIn, request: Request, db: Session 
     lead.updated_at = now
     _audit(db, user, request, "lead_updated", lead, changes=changes, comment_added=bool(body.comment),
            policy_files_detached=removed)
-    db.commit()
-    return _detail(lead)
 
 
 @router.post("/{lead_pk}/archive", response_model=LeadDetail)
