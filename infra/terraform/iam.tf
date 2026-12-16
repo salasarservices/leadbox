@@ -30,12 +30,7 @@ resource "google_storage_bucket_iam_member" "run_files" {
   member = "serviceAccount:${google_service_account.run.email}"
 }
 
-# Lets the app sign short-lived download links as itself, without a downloaded key file.
-resource "google_service_account_iam_member" "run_signs_urls" {
-  service_account_id = google_service_account.run.name
-  role               = "roles/iam.serviceAccountTokenCreator"
-  member             = "serviceAccount:${google_service_account.run.email}"
-}
+# Downloads are streamed through the API (sign-in checked, audit-logged), so no URL-signing permission is needed.
 
 # ---- Deploy identity: used only by GitHub Actions, through Workload Identity Federation (no keys) ----
 resource "google_service_account" "deploy" {

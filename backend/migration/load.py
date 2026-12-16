@@ -2,34 +2,14 @@
 from __future__ import annotations
 
 import hashlib
-from pathlib import Path
-from typing import Protocol
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import ArchiveSnapshot, Lead, LeadAllocation, LeadComment, LeadCommentEdit, PolicyDocument, User
+from app.storage import BlobStore, LocalBlobStore  # noqa: F401  (LocalBlobStore re-exported for the CLI)
 
 from .transform import LeadBundle
-
-
-class BlobStore(Protocol):
-    def put(self, key: str, data: bytes, mime_type: str) -> None: ...
-    def get(self, key: str) -> bytes: ...
-
-
-class LocalBlobStore:
-    """Dev/test store. Production uses a private GCS bucket with the same interface."""
-    def __init__(self, root: Path):
-        self.root = root
-
-    def put(self, key: str, data: bytes, mime_type: str) -> None:
-        p = self.root / key
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(data)
-
-    def get(self, key: str) -> bytes:
-        return (self.root / key).read_bytes()
 
 
 def load_lead(db: Session, b: LeadBundle, store: BlobStore) -> str:

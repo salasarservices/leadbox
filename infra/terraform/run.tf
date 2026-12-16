@@ -54,6 +54,14 @@ resource "google_cloud_run_v2_service" "api" {
         value = "true"
       }
       env {
+        name  = "LEADBOX_STORAGE_BACKEND"
+        value = "gcs"
+      }
+      env {
+        name  = "LEADBOX_POLICY_BUCKET"
+        value = google_storage_bucket.policy.name
+      }
+      env {
         name  = "LEADBOX_ALLOWED_EMAIL_DOMAIN"
         value = var.allowed_email_domain
       }

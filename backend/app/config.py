@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     lockout_minutes: int = 15
     min_password_length: int = 12
     cookie_secure: bool = True
+    storage_backend: str = "local"                  # "local" for dev/tests, "gcs" on Cloud Run
+    storage_local_dir: str = "blobs"
+    policy_bucket: str = ""
+    policy_max_mb: int = 10
 
 
 @lru_cache

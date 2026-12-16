@@ -10,3 +10,5 @@ argon2-cffi>=23.1,<26
 pyjwt>=2.9,<3
 pyotp>=2.9,<3
 cryptography>=43
+python-multipart>=0.0.9
+google-cloud-storage>=2.18,<4
