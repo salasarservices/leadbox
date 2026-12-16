@@ -5,7 +5,7 @@ name: Deploy backend
 on:
   push:
     branches: [main]
-    paths: ["backend/**"]
+    paths: ["backend/**", "frontend/**"]
   workflow_dispatch:
     inputs:
       environment:
@@ -50,7 +50,7 @@ jobs:
       - name: Build and push image (tagged with the commit)
         run: |
           gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
-          docker build -t "$IMAGE" backend
+          docker build -f backend/Dockerfile -t "$IMAGE" .
           docker push "$IMAGE"
 
       - name: Apply database migrations
