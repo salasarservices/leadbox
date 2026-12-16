@@ -1,0 +1,21 @@
+# What `gcloud builds submit` may upload to Cloud Build. Allow-list: only the app's source goes up.
+# Never upload exports, policy-copy blobs, local user maps, .env files or local databases.
+/*
+!/backend/
+!/frontend/
+!/cloudbuild.yaml
+**/.venv/
+**/node_modules/
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+frontend/dist/
+backend/tests/
+backend/export/
+backend/blobs/
+backend/migration/*.local.json
+**/*.local.json
+**/.env*
+**/*.env
+**/*.db
+**/*.sqlite*
