@@ -25,7 +25,9 @@ function refresh(): Promise<boolean> {
 
 export async function api<T = unknown>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   let res = await raw(path, init);
-  if (res.status === 401 && retry && !path.startsWith("/auth/")) {
+  // Sign-in calls are never repeated (a wrong password must count once). /auth/me is: it is how a reload
+  // finds out the short access cookie expired while the 7-day refresh session is still good.
+  if (res.status === 401 && retry && (!path.startsWith("/auth/") || path === "/auth/me")) {
     if (await refresh()) res = await raw(path, init);
   }
   if (!res.ok) {
@@ -41,7 +43,7 @@ export const post = <T,>(path: string, body?: unknown) =>
   api<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 
 export type Role = "admin" | "manager" | "viewer";
-export interface Me { email: string; role: Role; full_name: string | null }
+export interface Me { email: string; role: Role; full_name: string | null; totp_enabled?: boolean; password_changed_at?: string | null }
 
 export const put = <T,>(path: string, body: FormData) => api<T>(path, { method: "PUT", body });
 export const del = (path: string) => api<void>(path, { method: "DELETE" });

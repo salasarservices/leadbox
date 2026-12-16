@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, can, useAuth } from "./auth";
 import Layout from "./components/Layout";
 import AcceptInvite from "./pages/AcceptInvite";
+import Account from "./pages/Account";
 import Audit from "./pages/Audit";
 import Pipeline from "./pages/Pipeline";
 import Leads from "./pages/Leads";
@@ -34,6 +35,7 @@ export default function App() {
             <Route element={<Protected />}>
               <Route path="/" element={<Dashboard />} />
               <Route path="/pipeline" element={<Pipeline />} />
+              <Route path="/account" element={<Account />} />
               <Route path="/leads" element={<Leads />} />
               <Route path="/archive" element={<Leads archived />} />
             </Route>

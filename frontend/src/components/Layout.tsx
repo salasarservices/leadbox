@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { can, useAuth } from "../auth";
-import { initials } from "../format";
+import { cap, initials } from "../format";
 import leadboxLogo from "../assets/leadbox-logo.svg";
 
 const I = {
@@ -38,10 +38,10 @@ export default function Layout() {
             </>
           )}
         </nav>
-        <div className="me">
+        <NavLink to="/account" className="me" title="My account and password">
           <div className="av b" aria-hidden="true">{initials(name)}</div>
-          <div style={{ minWidth: 0 }}><b>{name}</b><span style={{ textTransform: "capitalize" }}>{user?.role}</span></div>
-        </div>
+          <div style={{ minWidth: 0 }}><b>{name}</b><span>{user ? cap(user.role) : ""} · My account</span></div>
+        </NavLink>
       </aside>
       <div className="main">
         <header className="top">

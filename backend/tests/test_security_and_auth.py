@@ -167,3 +167,27 @@ def test_refresh_token_cannot_be_claimed_twice(client):
         second = db.execute(update(AuthToken).where(AuthToken.id == row.id, AuthToken.used_at.is_(None))
                             .values(used_at=datetime.now(UTC)))
         assert (first.rowcount, second.rowcount) == (1, 0)
+
+
+def test_me_reports_authenticator_and_password_date(client):
+    client.post("/auth/login", json={"email": "asha@salasarservices.com", "password": GOOD_PW})
+    me = client.get("/auth/me").json()
+    assert set(me) == {"email", "role", "full_name", "totp_enabled", "password_changed_at"}
+    assert me["totp_enabled"] is False and "password_hash" not in str(me)
+
+
+def test_change_password_rules_and_sign_out_everywhere(client):
+    client.post("/auth/login", json={"email": "asha@salasarservices.com", "password": GOOD_PW})
+    other = TestClient(app, base_url="http://testserver")      # a second device
+    other.post("/auth/login", json={"email": "asha@salasarservices.com", "password": GOOD_PW})
+    url = "/auth/change-password"
+    r = client.post(url, json={"current_password": "wrong-one-Entirely-9", "new_password": "Harbour-Lantern-Quiet-72"})
+    assert r.status_code == 401 and "current password" in r.json()["detail"]
+    assert client.post(url, json={"current_password": GOOD_PW, "new_password": "short"}).status_code == 422
+    assert client.post(url, json={"current_password": GOOD_PW, "new_password": GOOD_PW}).status_code == 422
+    r = client.post(url, json={"current_password": GOOD_PW, "new_password": "Harbour-Lantern-Quiet-72"})
+    assert r.status_code == 200 and r.json()["signed_out"] is True
+    assert client.get("/auth/me").status_code == 401 and other.post("/auth/refresh").status_code == 401
+    fresh = TestClient(app, base_url="http://testserver")
+    assert fresh.post("/auth/login", json={"email": "asha@salasarservices.com", "password": GOOD_PW}).status_code == 401
+    assert fresh.post("/auth/login", json={"email": "asha@salasarservices.com", "password": "Harbour-Lantern-Quiet-72"}).status_code == 200

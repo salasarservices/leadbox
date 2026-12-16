@@ -214,7 +214,9 @@ def accept_invite(body: AcceptInviteIn, request: Request, db: Session = Depends(
 
 @router.get("/me")
 def me(user: User = Depends(current_user)):
-    return {"email": user.email, "role": user.role, "full_name": user.full_name}
+    changed = _aware(user.password_changed_at)
+    return {"email": user.email, "role": user.role, "full_name": user.full_name, "totp_enabled": bool(user.totp_enabled),
+            "password_changed_at": changed.isoformat() if changed else None}
 
 
 def _verified_user(db: Session, email_raw: str, password: str, request: Request, s: Settings) -> User:
