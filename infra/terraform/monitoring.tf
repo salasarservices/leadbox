@@ -1,4 +1,5 @@
 resource "google_monitoring_notification_channel" "email" {
+  count        = var.alert_email == "" ? 0 : 1
   display_name = "LeadBox alerts (${var.env})"
   type         = "email"
   labels       = { email_address = var.alert_email }
@@ -45,7 +46,7 @@ resource "google_monitoring_alert_policy" "down" {
       }
     }
   }
-  notification_channels = [google_monitoring_notification_channel.email.id]
+  notification_channels = google_monitoring_notification_channel.email[*].id
 }
 
 resource "google_monitoring_alert_policy" "errors" {
@@ -64,7 +65,7 @@ resource "google_monitoring_alert_policy" "errors" {
       }
     }
   }
-  notification_channels = [google_monitoring_notification_channel.email.id]
+  notification_channels = google_monitoring_notification_channel.email[*].id
 }
 
 # Failed sign-ins and token-reuse events are written to the audit log table; this metric watches the
@@ -95,5 +96,5 @@ resource "google_monitoring_alert_policy" "login_failures" {
       }
     }
   }
-  notification_channels = [google_monitoring_notification_channel.email.id]
+  notification_channels = google_monitoring_notification_channel.email[*].id
 }

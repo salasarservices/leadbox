@@ -153,3 +153,72 @@ resource "google_cloud_run_v2_job" "migrate" {
 
   depends_on = [google_secret_manager_secret_version.s, google_secret_manager_secret_iam_member.run_reads]
 }
+
+# One-off job that creates the first administrator. The database has no public address, so this runs inside Google
+# Cloud. The one-time link goes into the bootstrap-link secret (never into the job's logs). Run it once:
+#   gcloud run jobs execute <name> --region <region> --wait --args=bootstrap-admin,--email,<you>,--base-url,<service url>,--to-secret,<secret id>
+resource "google_cloud_run_v2_job" "bootstrap" {
+  name                = "${local.name}-bootstrap"
+  location            = var.region
+  deletion_protection = var.deletion_protection
+
+  template {
+    template {
+      service_account = google_service_account.run.email
+      max_retries     = 0
+      timeout         = "120s"
+
+      vpc_access {
+        egress = "PRIVATE_RANGES_ONLY"
+        network_interfaces {
+          network    = google_compute_network.vpc.id
+          subnetwork = google_compute_subnetwork.run.id
+        }
+      }
+
+      containers {
+        image   = var.image
+        command = ["python", "-m", "app.cli"]
+        args    = ["--help"] # the real arguments are passed when the job is executed
+        env {
+          name  = "LEADBOX_ALLOWED_EMAIL_DOMAIN"
+          value = var.allowed_email_domain
+        }
+        dynamic "env" {
+          for_each = local.secret_env
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = google_secret_manager_secret.s[env.value].secret_id
+                version = "latest"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [template[0].template[0].containers[0].image, client, client_version]
+  }
+
+  depends_on = [google_secret_manager_secret_version.s, google_secret_manager_secret_iam_member.run_reads]
+}
+
+# Holds the first administrator's one-time link. Starts empty; delete its version once the link has been used.
+resource "google_secret_manager_secret" "bootstrap_link" {
+  secret_id = "${local.name}-bootstrap-link"
+  replication {
+    auto {}
+  }
+  depends_on = [google_project_service.api]
+}
+
+# The app may add a version (write the link) but not read it back.
+resource "google_secret_manager_secret_iam_member" "run_writes_bootstrap_link" {
+  secret_id = google_secret_manager_secret.bootstrap_link.id
+  role      = "roles/secretmanager.secretVersionAdder"
+  member    = "serviceAccount:${google_service_account.run.email}"
+}

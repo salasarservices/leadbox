@@ -26,7 +26,8 @@ variable "github_repo" {
 
 variable "alert_email" {
   type        = string
-  description = "Mailbox that receives alerts. Pass with -var; do not commit it."
+  default     = ""
+  description = "Mailbox that receives alerts. Pass with -var; do not commit it. Empty = alerts are created but notify nobody."
 }
 
 variable "db_tier" {

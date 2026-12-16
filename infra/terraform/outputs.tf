@@ -26,3 +26,11 @@ output "github_workload_identity_provider" {
 output "github_deploy_service_account" {
   value = google_service_account.deploy.email
 }
+
+output "bootstrap_job" {
+  value = google_cloud_run_v2_job.bootstrap.name
+}
+
+output "bootstrap_link_secret" {
+  value = google_secret_manager_secret.bootstrap_link.secret_id
+}

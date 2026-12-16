@@ -19,21 +19,23 @@ One Google Cloud project per environment (dev, staging, prod). Nothing here has 
    `gcloud storage buckets update gs://<project>-tfstate --versioning`
 2. `cd infra/terraform`
 3. `terraform init -backend-config="bucket=<project>-tfstate"`
-4. `terraform apply -var-file=envs/dev.tfvars -var alert_email=<mailbox>`
+4. `terraform apply -var-file=envs/dev.tfvars` (add `-var alert_email=<mailbox>` to have alerts e-mailed; without it they are created but notify nobody)
 5. Copy the outputs into GitHub repository variables: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_IMAGE_REPOSITORY`,
    `CLOUD_RUN_SERVICE`, `CLOUD_RUN_MIGRATE_JOB`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOY_SERVICE_ACCOUNT`.
    The deploy workflow stays switched off until `GCP_PROJECT_ID` exists.
 
 ## First administrator
-Run once, from a trusted machine (for example through the Cloud SQL Auth Proxy), never as a Cloud Run job, because a job's
-output is kept in Cloud Logging and the command prints a one-time link:
+The database has no public address, so the first administrator is created by a one-off Cloud Run job inside the
+project. The one-time link goes into Secret Manager, never into the job's logs:
 
-    $env:LEADBOX_DATABASE_URL = "<database url via the proxy>"   # plus the pepper, JWT and TOTP keys from Secret Manager
-    python -m app.cli bootstrap-admin --email aritra@salasarservices.com --name "Aritra"
+    gcloud run jobs execute <bootstrap_job> --project <project> --region <region> --wait `
+      --args=bootstrap-admin,--email,<your official email>,--base-url,<service url>,--to-secret,<bootstrap_link_secret>
+    gcloud secrets versions access latest --secret <bootstrap_link_secret> --project <project>
 
-Open the link, choose a password, then set up the authenticator app. The command refuses to run if an administrator already
-exists. More people are added from the Users screen; until an invite e-mail sender is set up, the administrator shares each
-link by hand.
+Open the link, choose a password, then set up the authenticator app. Then destroy the link:
+`gcloud secrets versions destroy 1 --secret <bootstrap_link_secret> --project <project>`.
+The command refuses to run if an administrator already exists. More people are added from the Users screen; until an
+invite e-mail sender is set up, the administrator shares each link by hand.
 
 ## Rules
 - **The Terraform state contains generated secrets.** Keep the state bucket private; only the platform owner may read it.
@@ -47,4 +49,3 @@ link by hand.
 ## Not yet in place
 - Cloud Armor / load balancer in front of Cloud Run (the app limits login attempts itself).
 - Staging environment variables file, budget alerts, and customer-managed encryption keys.
-- Not yet validated with `terraform validate` (the tool is not installed on the build machine; the CI job runs it).
