@@ -4,6 +4,7 @@ import { AuthProvider, can, useAuth } from "./auth";
 import Layout from "./components/Layout";
 import AcceptInvite from "./pages/AcceptInvite";
 import ComingSoon from "./pages/ComingSoon";
+import Leads from "./pages/Leads";
 import Dashboard from "./pages/Dashboard";
 import Enrol from "./pages/Enrol";
 import Login from "./pages/Login";
@@ -31,7 +32,7 @@ export default function App() {
             <Route element={<Protected />}>
               <Route path="/" element={<Dashboard />} />
               <Route path="/pipeline" element={<ComingSoon title="Pipeline" />} />
-              <Route path="/leads" element={<ComingSoon title="All leads" />} />
+              <Route path="/leads" element={<Leads />} />
               <Route path="/archive" element={<ComingSoon title="Archive" />} />
             </Route>
             <Route element={<Protected min="admin" />}>

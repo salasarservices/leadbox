@@ -42,3 +42,6 @@ export const post = <T,>(path: string, body?: unknown) =>
 
 export type Role = "admin" | "manager" | "viewer";
 export interface Me { email: string; role: Role; full_name: string | null }
+
+export const put = <T,>(path: string, body: FormData) => api<T>(path, { method: "PUT", body });
+export const del = (path: string) => api<void>(path, { method: "DELETE" });

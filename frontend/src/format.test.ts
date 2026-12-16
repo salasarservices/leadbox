@@ -19,6 +19,8 @@ describe("formatting", () => {
     expect(ago("2026-12-16T08:00:00Z", now)).toBe("2 h ago");
     expect(ago("2026-12-15T09:00:00Z", now)).toBe("Yesterday");
     expect(ago("2026-12-06T10:00:00Z", now)).toBe("10 days ago");
+    expect(ago("2026-12-16T08:00:00", now)).toBe("2 h ago"); // no zone marker means UTC
+    expect(ago("2026-12-16T13:30:00+05:30", now)).toBe("2 h ago");
   });
   it("labels actions and initials", () => {
     expect(actionLabel("comment_added")).toBe("Comment added");

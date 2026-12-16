@@ -2,8 +2,11 @@ const rupees = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 export const inr = (v: number | string) => `₹${rupees.format(Number(v))}`;
 export const num = (v: number | string) => Number(v);
 
+/** The API sends UTC. A time with no zone marker is read as UTC, not as the browser's local time. */
+export const parseTime = (iso: string) => new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
+
 export function ago(iso: string, now = Date.now()): string {
-  const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
+  const s = Math.max(0, Math.round((now - parseTime(iso).getTime()) / 1000));
   if (s < 90) return "just now";
   if (s < 3600) return `${Math.round(s / 60)} min ago`;
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
@@ -30,3 +33,8 @@ const ACTIONS: Record<string, string> = {
 export const actionLabel = (a: string) => ACTIONS[a] ?? a.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const initials = (name: string) => name.replace(/[^A-Za-z ]/g, "").split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+
+const longDate = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "long", year: "numeric" });
+export const dateLong = (isoDate: string) => longDate.format(new Date(`${isoDate.slice(0, 10)}T00:00:00`)); // calendar date, no zone
+export const money = (v: string | number | null | undefined) => (v === null || v === undefined || v === "" ? "—" : inr(v));
+export const fileSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`);
