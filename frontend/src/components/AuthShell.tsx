@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
+import leadboxLogo from "../assets/leadbox-logo.svg";
 
-export const LOGO = "https://ik.imagekit.io/salasarservices/Salasar-Logo-white.png";
 
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
     <main className="auth-wrap">
       <section className="card auth-card" aria-labelledby="auth-title">
+        <div className="auth-brand"><img className="brand-logo" src={leadboxLogo} alt="LeadBox" width={200} height={52} /></div>
         <header className="auth-hero">
-          <img src={LOGO} alt="Salasar Services" />
           <h1 id="auth-title">{title}</h1>
           {subtitle && <p>{subtitle}</p>}
         </header>

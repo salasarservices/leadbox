@@ -1,8 +1,8 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { can, useAuth } from "../auth";
 import { initials } from "../format";
+import leadboxLogo from "../assets/leadbox-logo.svg";
 
-const LOGO = "https://ik.imagekit.io/salasarservices/Salasar-Logo-new.png";
 const I = {
   dash: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
   pipe: <><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="5" height="10" rx="1.5" /><rect x="17" y="4" width="4" height="6" rx="1.5" /></>,
@@ -23,7 +23,7 @@ export default function Layout() {
     <div className="app">
       <a className="skip" href="#main">Skip to content</a>
       <aside className="side">
-        <div className="logo"><img src={LOGO} alt="Salasar Services" /><small>LeadBox</small></div>
+        <div className="logo"><img className="brand-logo" src={leadboxLogo} alt="LeadBox" width={200} height={52} /><small>Salasar Services</small></div>
         <nav className="nav" aria-label="Main">
           <NavLink to="/" end className={link}><Icon d="dash" />Dashboard</NavLink>
           <NavLink to="/pipeline" className={link}><Icon d="pipe" />Pipeline</NavLink>
