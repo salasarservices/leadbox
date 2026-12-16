@@ -200,15 +200,38 @@ def transform_archive(doc: dict) -> dict:
     }
 
 
-def transform_user(doc: dict, email_map: dict[str, str]) -> tuple[dict | None, str | None]:
-    """Return (user row, problem). Password hashes are NOT migrated; users are re-invited."""
-    username = (clean(doc.get("username")) or "").lower()
-    email = email_map.get(username)
+OFFICIAL_DOMAIN = "salasarservices.com"
+
+
+def _official(email: str | None) -> str | None:
+    """Exact-domain check (no sub-domains or look-alikes), same rule as sign-in."""
+    e = (email or "").strip().lower()
+    local, at, domain = e.rpartition("@")
+    return e if at and local and "@" not in local and domain == OFFICIAL_DOMAIN else None
+
+
+def transform_user(doc: dict, user_map: dict[str, str | dict]) -> tuple[dict | None, str | None]:
+    """Return (user row, problem). Password hashes are NOT migrated; users are re-invited.
+
+    `user_map` is keyed by legacy username (any case). A value is either an email or
+    {"email": ..., "full_name": ...}. The file lives outside git: it names real colleagues.
+    """
+    username = (clean(doc.get("username")) or "").lstrip("@").lower()
+    entry = None
+    for key, value in user_map.items():
+        names = [key, *(value.get("aliases", []) if isinstance(value, dict) else [])]
+        if username in {str(n).strip().lstrip("@").lower() for n in names}:
+            entry = value
+            break
+    if isinstance(entry, str):
+        entry = {"email": entry}
+    email = _official((entry or {}).get("email"))
     if not email:
-        return None, f"no @salasarservices.com address mapped for legacy user {username!r}"
+        return None, f"no @{OFFICIAL_DOMAIN} address mapped for legacy user {username!r}"
     role = doc.get("role") if doc.get("role") in {"admin", "manager", "viewer"} else "viewer"
+    full_name = (clean(entry.get("full_name")) or clean(doc.get("fullName")) or clean(doc.get("name")))
     return {
-        "email": email.lower(), "legacy_username": username, "role": role,
+        "email": email, "legacy_username": username, "role": role, "full_name": full_name,
         "is_active": bool(doc.get("isActive", True)), "created_by": clean(doc.get("createdBy")),
         "created_at": utc(doc.get("createdAt")) or datetime.now(UTC),
     }, None

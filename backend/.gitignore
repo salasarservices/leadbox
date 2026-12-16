@@ -5,3 +5,5 @@ __pycache__/
 *.env
 .env*
 export/
+# Real colleague names and emails for the migration: never commit (the repository is public)
+*.local.json

@@ -74,6 +74,18 @@ def reconcile(db: Session, expected: dict, store: BlobStore | None = None) -> li
         target_ids = set(db.scalars(select(Lead.lead_id)))
         if missing := expected["lead_ids"] - target_ids:
             fails.append(f"missing lead IDs: {sorted(missing)[:10]}")
+    for who, kinds in (expected.get("by_author") or {}).items():
+        got = {
+            "comments": db.scalar(select(func.count()).select_from(LeadComment).where(LeadComment.created_by == who)),
+            "comment_edits": db.scalar(select(func.count()).select_from(LeadCommentEdit).where(LeadCommentEdit.edited_by == who)),
+            "allocation_changes": db.scalar(select(func.count()).select_from(LeadAllocation).where(LeadAllocation.edited_by == who)),
+            "policy_uploads": db.scalar(select(func.count()).select_from(PolicyDocument).where(PolicyDocument.uploaded_by == who)),
+            "archived_leads": db.scalar(select(func.count()).select_from(Lead).where(Lead.archived_by == who)),
+            "archive_snapshots": db.scalar(select(func.count()).select_from(ArchiveSnapshot).where(ArchiveSnapshot.archived_by == who)),
+        }
+        for kind, n in kinds.items():
+            if got[kind] != n:
+                fails.append(f"{who} {kind}: source={n} target={got[kind]}")
     if store:
         for doc in db.scalars(select(PolicyDocument)):
             if hashlib.sha256(store.get(doc.storage_key)).hexdigest() != doc.sha256:
