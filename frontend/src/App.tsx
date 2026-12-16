@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, can, useAuth } from "./auth";
 import Layout from "./components/Layout";
 import AcceptInvite from "./pages/AcceptInvite";
+import Audit from "./pages/Audit";
 import ComingSoon from "./pages/ComingSoon";
 import Leads from "./pages/Leads";
 import Users from "./pages/Users";
@@ -38,7 +39,7 @@ export default function App() {
             </Route>
             <Route element={<Protected min="admin" />}>
               <Route path="/users" element={<Users />} />
-              <Route path="/audit" element={<ComingSoon title="Audit log" />} />
+              <Route path="/audit" element={<Audit />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

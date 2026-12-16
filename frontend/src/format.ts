@@ -29,6 +29,12 @@ const ACTIONS: Record<string, string> = {
   lead_created: "Lead created", lead_updated: "Lead updated", lead_archived: "Lead archived", lead_restored: "Lead restored",
   comment_added: "Comment added", comment_edited: "Comment edited", comment_deleted: "Comment deleted",
   policy_uploaded: "Policy copy uploaded", policy_downloaded: "Policy copy downloaded", policy_deleted: "Policy copy removed",
+  login_ok: "Signed in", login_failed: "Wrong email or password", login_totp_failed: "Wrong authenticator code",
+  login_blocked_locked: "Sign-in blocked (locked)", refresh_reuse_detected: "Suspicious session reuse",
+  invite_accepted: "Invitation accepted", password_changed: "Password changed", password_change_failed: "Password change failed",
+  totp_enrol_started: "Authenticator set-up started", totp_enrolled: "Authenticator set up",
+  user_created: "User invited", user_updated: "User changed", invite_issued: "New invitation link",
+  user_unlocked: "User unlocked", authenticator_reset: "Authenticator reset",
 };
 export const actionLabel = (a: string) => ACTIONS[a] ?? a.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
