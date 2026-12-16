@@ -1,0 +1,9 @@
+# Builds the LeadBox image in Cloud Build (same Dockerfile as the GitHub deploy workflow).
+#   gcloud builds submit --project <project> --region <region> --config cloudbuild.yaml --substitutions _IMAGE=<repo>/api:<git sha>
+steps:
+  - name: gcr.io/cloud-builders/docker
+    env: ["DOCKER_BUILDKIT=1"]
+    args: ["build", "-f", "backend/Dockerfile", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+options:
+  logging: CLOUD_LOGGING_ONLY

@@ -1,0 +1,16 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".venv", "export"]
+
+[tool.ruff.lint]
+# E/F pyflakes+pycodestyle, I imports, B bugbear, S bandit (security), UP modern syntax, SIM simplify
+select = ["E", "F", "I", "B", "S", "UP", "SIM"]
+ignore = ["B008", "E501"]   # FastAPI's Depends() in argument defaults is the framework's pattern
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "E501", "E702", "E731", "B007", "F811"]   # asserts and fake passwords are fine in tests
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

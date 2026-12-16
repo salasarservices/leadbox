@@ -1,0 +1,165 @@
+# Session 2 — Comments activity feed
+
+## Goal
+Replace the current plain text + Edit/Delete button layout with a
+professional chat-style activity feed. Each comment entry shows an
+avatar circle, connector line, timestamp, comment bubble, and action buttons.
+
+---
+
+## Step 1 — Understand the existing code
+
+Before writing any new code, read the existing comments section and answer:
+1. What is the dataframe / data source variable for comments?
+2. What are the column names for: author/user, timestamp, comment text?
+3. How are Edit and Delete currently implemented (session_state keys, callbacks)?
+4. Is "add new comment" handled in this section or elsewhere?
+5. What is the name of the existing comments function or code block?
+
+Do NOT write any code in this step. Just read and report findings.
+
+---
+
+## Step 2 — Build the avatar helper
+
+Create a function `get_initials(username: str) -> str` that:
+- Takes a username like "sal.anurupa" or "vikas.kumar"
+- Returns 2-character initials: "SA" or "VK"
+- Rule: split on "." or "_" or " ", take first letter of first two parts, uppercase
+- Fallback: first two characters of the string if no separator found
+
+Create a function `get_avatar_colour(username: str) -> tuple[str, str]`
+that returns (background_hex, text_hex) deterministically from the username:
+- Use a palette of 5 pairs so the same user always gets the same colour
+- Palette:
+  1. bg #EEEDFE  text #3C3489  (purple)
+  2. bg #E1F5EE  text #085041  (teal)
+  3. bg #E6F1FB  text #0C447C  (blue)
+  4. bg #FAECE7  text #712B13  (coral)
+  5. bg #EAF3DE  text #27500A  (green)
+- Assignment: hash(username) % 5
+
+---
+
+## Step 3 — Build the comment entry HTML
+
+Create a function `comment_entry_html(row, is_last: bool) -> str`
+that takes one comment dataframe row and returns an HTML string.
+
+### Layout spec
+```
+[Avatar circle]  [Author name]  [Timestamp]
+[Connector line] [Comment bubble]
+                 [Edit btn] [Delete btn]
+```
+
+### Avatar circle
+- 32x32px circle, border-radius 50%
+- Background and text colour from get_avatar_colour(username)
+- Font: 11px bold, centred
+- Initials from get_initials(username)
+
+### Connector line
+- 1.5px wide vertical line below the avatar
+- Colour: #E2EAF2
+- Must NOT appear on the last comment entry (use is_last param)
+
+### Author + timestamp row
+- Author: 12px bold, color #1E293B
+- Timestamp: 10px, color #94A3B8, formatted as "17 Mar 2026 · 01:26 PM IST"
+
+### Comment bubble
+- Background: #F8FAFC
+- Border: 0.5px solid #E2EAF2
+- Border-radius: 0 8px 8px 8px (flat top-left, rounded elsewhere)
+- Padding: 10px 13px
+- Font: 12px, line-height 1.7, color #1E293B
+
+### Multi-line comment handling
+If the comment text contains date-prefixed entries (pattern: DD.MM.YY:),
+render each as a sub-row inside the bubble:
+- Date prefix: 10px bold #94A3B8 in a min-width 56px span
+- Entry text: 12px #1E293B
+
+### Edit / Delete buttons (rendered OUTSIDE the HTML block — see Step 4)
+
+---
+
+## Step 4 — Assemble each comment row in Streamlit
+
+For each comment, use this pattern:
+
+```python
+# HTML for avatar + bubble
+st.markdown(comment_entry_html(row, is_last), unsafe_allow_html=True)
+
+# Buttons rendered natively so Streamlit can handle callbacks
+col_edit, col_del, col_spacer = st.columns([1, 1, 6])
+with col_edit:
+    if st.button("Edit", key=f"edit_{row_index}", use_container_width=True):
+        # set session_state to open edit mode for this comment
+        st.session_state["editing_comment"] = row_index
+
+with col_del:
+    if st.button("Delete", key=f"del_{row_index}", use_container_width=True):
+        # set session_state flag for delete confirmation
+        st.session_state["deleting_comment"] = row_index
+```
+
+Style the Edit button: ghost style (transparent bg, #CBD5E1 border)
+Style the Delete button: danger style (bg #FCEBEB, text #A32D2D, no border)
+
+Inject button CSS via st.markdown before the loop:
+```css
+button[kind="secondary"] { ... }  /* target by key pattern if needed */
+```
+
+---
+
+## Step 5 — Build the section header
+
+Create `render_comments_header(count: int)` that returns HTML for:
+- Teal background #0E8A7A, border-radius top only
+- Title "Comments" — white, 13px bold
+- Subtitle "Read-only timeline from database" — rgba(255,255,255,0.75), 10px
+- Right side: pill badge showing "{count} notes"
+  - bg rgba(255,255,255,0.15), text white, 10px bold, border-radius 10px
+
+---
+
+## Step 6 — Assemble the section function
+
+Create `render_comments_section(df_comments)` that:
+1. Renders the section header via st.markdown
+2. Wraps content in a white card container:
+   - bg white, border 0.5px solid #E2EAF2, border-radius 0 0 12px 12px
+3. Iterates over df_comments rows:
+   - Calls comment_entry_html(row, is_last) for each
+   - Renders Edit / Delete buttons as per Step 4
+4. Handles edit mode:
+   - If st.session_state["editing_comment"] == row_index:
+     - Show st.text_area pre-filled with current comment text
+     - Show "Save" and "Cancel" buttons
+5. Handles delete confirmation:
+   - If st.session_state["deleting_comment"] == row_index:
+     - Show st.warning("Are you sure you want to delete this comment?")
+     - Show "Confirm delete" and "Cancel" buttons
+
+---
+
+## Step 7 — Replace existing comments code
+
+Find the existing comments section and replace it with:
+```python
+render_comments_section(df_comments)
+```
+
+---
+
+## Acceptance criteria
+- [ ] Each comment shows avatar with correct initials and consistent colour
+- [ ] Connector line absent on last comment
+- [ ] Multi-date comments render as sub-rows inside the bubble
+- [ ] Edit opens inline text_area pre-filled with existing text
+- [ ] Delete requires confirmation before removing
+- [ ] No regression in save/delete functionality

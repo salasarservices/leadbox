@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.env
+.env*
+export/
+# Real policy-copy PDFs pulled out of MongoDB during migration: client documents, never commit (public repo)
+blobs/
+# Real colleague names and emails for the migration: never commit (the repository is public)
+*.local.json
