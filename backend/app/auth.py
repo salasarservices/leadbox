@@ -69,6 +69,14 @@ def current_user(request: Request, db: Session = Depends(get_db), s: Settings = 
     return user
 
 
+def _register_failure(user: User, s: Settings) -> None:
+    """Count a failed password or authenticator code; lock the account after too many."""
+    user.failed_attempts += 1
+    if user.failed_attempts >= s.max_failed_attempts:
+        user.locked_until = _now() + timedelta(minutes=s.lockout_minutes)
+        user.failed_attempts = 0
+
+
 def require_role(*roles: str):
     def dep(user: User = Depends(current_user)) -> User:
         if user.role not in roles:
@@ -102,10 +110,7 @@ def login(body: LoginIn, request: Request, response: Response,
         raise HTTPException(429, "Too many attempts. Try again later.")
     if not (user and ok and user.is_active and user.email_verified_at):
         if user:
-            user.failed_attempts += 1
-            if user.failed_attempts >= s.max_failed_attempts:
-                user.locked_until = _now() + timedelta(minutes=s.lockout_minutes)
-                user.failed_attempts = 0
+            _register_failure(user, s)
         _audit(db, "login_failed", email, request)
         db.commit()
         raise HTTPException(401, GENERIC_FAIL)
@@ -115,6 +120,7 @@ def login(body: LoginIn, request: Request, response: Response,
         if not body.totp_code:
             raise HTTPException(401, "Authenticator code required.")
         if not security.verify_totp(secret, body.totp_code):
+            _register_failure(user, s)   # guessing the 6-digit code counts toward the lockout
             _audit(db, "login_totp_failed", email, request)
             db.commit()
             raise HTTPException(401, GENERIC_FAIL)
@@ -147,7 +153,15 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db),
     user = db.get(User, row.user_id)
     if _aware(row.expires_at) < _now() or not user or not user.is_active:
         raise HTTPException(401, "Session expired.")
-    row.used_at = _now()
+    # Claim the token atomically: only one of several concurrent requests can flip used_at from NULL.
+    claimed = db.execute(update(AuthToken).where(AuthToken.id == row.id, AuthToken.used_at.is_(None),
+                                                 AuthToken.revoked_at.is_(None)).values(used_at=_now()))
+    if claimed.rowcount != 1:
+        db.execute(update(AuthToken).where(AuthToken.family_id == row.family_id, AuthToken.revoked_at.is_(None))
+                   .values(revoked_at=_now()))
+        _audit(db, "refresh_reuse_detected", None, request, family=str(row.family_id))
+        db.commit()
+        raise HTTPException(401, "Session expired.")
     new_refresh = _issue_refresh(db, user, s, request, family=row.family_id)
     db.commit()
     _set_cookies(response, _issue_access(user, s), new_refresh, s)

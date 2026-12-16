@@ -1,4 +1,4 @@
-from datetime import UTC
+from datetime import UTC, datetime
 
 import pyotp
 import pytest
@@ -139,3 +139,31 @@ def test_accept_invite_sets_password_once(client):
     assert client.post("/auth/accept-invite", json={"token": token, "password": GOOD_PW}).status_code == 200
     assert client.post("/auth/accept-invite", json={"token": token, "password": GOOD_PW}).status_code == 400
     assert client.post("/auth/login", json={"email": "new@salasarservices.com", "password": GOOD_PW}).status_code == 200
+
+
+def test_wrong_authenticator_codes_lock_the_account(client):
+    secret = security.new_totp_secret()
+    with Session(get_engine()) as db:
+        u = db.query(User).one()
+        u.totp_enabled, u.totp_secret_enc = True, security.encrypt_secret(secret, S)
+        db.commit()
+    creds = {"email": "asha@salasarservices.com", "password": GOOD_PW}
+    for _ in range(S.max_failed_attempts):
+        assert client.post("/auth/login", json={**creds, "totp_code": "000000"}).status_code == 401
+    # locked now: even the correct code is refused
+    assert client.post("/auth/login", json={**creds, "totp_code": pyotp.TOTP(secret).now()}).status_code == 429
+
+
+def test_refresh_token_cannot_be_claimed_twice(client):
+    """The claim is an atomic UPDATE ... WHERE used_at IS NULL, so a second claim of the same row loses."""
+    client.post("/auth/login", json={"email": "asha@salasarservices.com", "password": GOOD_PW})
+    from sqlalchemy import update
+
+    from app.models import AuthToken
+    with Session(get_engine()) as db:
+        row = db.query(AuthToken).filter_by(kind="refresh").one()
+        first = db.execute(update(AuthToken).where(AuthToken.id == row.id, AuthToken.used_at.is_(None))
+                           .values(used_at=datetime.now(UTC)))
+        second = db.execute(update(AuthToken).where(AuthToken.id == row.id, AuthToken.used_at.is_(None))
+                            .values(used_at=datetime.now(UTC)))
+        assert (first.rowcount, second.rowcount) == (1, 0)

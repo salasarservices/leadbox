@@ -238,7 +238,9 @@ def create_lead(body: LeadIn, request: Request, db: Session = Depends(get_db), u
                 db.flush()
             break
         except IntegrityError:
-            db.expunge(lead)
+            # The failed savepoint already detached the new lead; just try the next serial.
+            if lead in db:
+                db.expunge(lead)
     else:
         raise HTTPException(409, "Could not generate a unique Lead ID. Please try again.")
     _audit(db, user, request, "lead_created", lead)

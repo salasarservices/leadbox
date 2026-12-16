@@ -95,15 +95,22 @@ def decode_policy(raw: Any, warnings: list[str]) -> PolicyFile | None:
         return None
     try:
         data = base64.b64decode(raw["data"], validate=False)
-    except (binascii.Error, ValueError):
-        warnings.append("policyCopy.data is not valid base64")
-        return None
+    except (binascii.Error, ValueError) as exc:
+        # Never import a lead without an attachment that exists in the source: stop and let a human look.
+        raise ValueError("policyCopy.data is not valid base64; the policy copy cannot be migrated") from exc
     return PolicyFile(
         file_name=clean(raw.get("name")) or "policy-copy",
         mime_type=clean(raw.get("mimeType")) or "application/octet-stream",
         data=data, sha256=hashlib.sha256(data).hexdigest(),
         uploaded_by=clean(raw.get("uploadedBy")), uploaded_at=utc(raw.get("uploadedAt")),
     )
+
+
+def _policy_or_fail(doc: dict, warnings: list[str]) -> PolicyFile | None:
+    try:
+        return decode_policy(doc.get("policyCopy"), warnings)
+    except ValueError as exc:
+        raise ValueError(f"lead {doc.get('leadId')!r}: {exc}") from exc
 
 
 def transform_lead(doc: dict) -> LeadBundle:
@@ -179,7 +186,7 @@ def transform_lead(doc: dict) -> LeadBundle:
         for i, r in enumerate(doc.get("allocationHistory") or []) if isinstance(r, dict)
     ]
     return LeadBundle(lead=lead, comments=comments, allocations=allocations,
-                      policy=decode_policy(doc.get("policyCopy"), warnings), warnings=warnings)
+                      policy=_policy_or_fail(doc, warnings), warnings=warnings)
 
 
 def transform_archive(doc: dict) -> dict:

@@ -107,3 +107,10 @@ def test_full_load_is_idempotent_and_reconciles(tmp_path):
         (tmp_path / lead.documents[0].storage_key).write_bytes(b"corrupted")
         assert any("checksum mismatch" in f for f in reconcile(db, expected, store))
         assert any("leads: source=3" in f for f in reconcile(db, {**expected, "leads": 3}, store))
+
+
+def test_undecodable_policy_stops_the_migration():
+    import pytest
+    doc = {**sample_leads()[0], "policyCopy": {"name": "p.pdf", "mimeType": "application/pdf", "data": "abc"}}
+    with pytest.raises(ValueError, match="SL01NOV25.*not valid base64"):
+        transform_lead(doc)

@@ -186,3 +186,17 @@ def test_hidden_comments_not_returned(env):
 def test_unknown_lead_is_404(env):
     mgr = login("mgr@salasarservices.com")
     assert mgr.get("/leads/00000000-0000-0000-0000-000000000000").status_code == 404
+
+
+def test_lead_id_collision_is_retried_not_a_server_error(env, monkeypatch):
+    mgr = login("mgr@salasarservices.com")
+    assert new_lead(mgr).json()["lead_id"] == "SL01NOV26"
+    from app import leads as leads_module
+    real, calls = leads_module.next_serial, []
+
+    def racing(db, d):                       # first attempt sees a stale serial, as if two people saved at once
+        calls.append(1)
+        return 1 if len(calls) == 1 else real(db, d)
+    monkeypatch.setattr(leads_module, "next_serial", racing)
+    r = new_lead(mgr)
+    assert r.status_code == 201 and r.json()["lead_id"] == "SL02NOV26" and len(calls) == 2
