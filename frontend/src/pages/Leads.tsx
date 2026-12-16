@@ -2,14 +2,18 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import LeadForm from "../components/LeadForm";
 import LeadPanel from "../components/LeadPanel";
+import { can, useAuth } from "../auth";
 import { StatusPill } from "../components/Status";
 import { ago, initials, money } from "../format";
 import { STATUSES, type LeadPage } from "../types";
 
 const PAGE = 25;
 
-export default function Leads() {
+export default function Leads({ archived = false }: { archived?: boolean }) {
+  const { user } = useAuth();
+  const [creating, setCreating] = useState(false);
   const [sp, setSp] = useSearchParams();
   const status = sp.get("status") ?? "all";
   const month = sp.get("month") ?? "";
@@ -35,18 +39,23 @@ export default function Leads() {
   if (status !== "all") params.set("status", status);
   if (month) params.set("month", month);
   if (q) params.set("search", q);
-  const list = useQuery({ queryKey: ["leads", status, month, q, page], queryFn: () => api<LeadPage>(`/leads?${params}`), placeholderData: keepPreviousData });
+  if (archived) params.set("archived", "true");
+  const list = useQuery({ queryKey: ["leads", archived, status, month, q, page], queryFn: () => api<LeadPage>(`/leads?${params}`), placeholderData: keepPreviousData });
   const counts = useQuery({ queryKey: ["dashboard", "counts"], queryFn: () => api<{ status_counts: Record<string, number> }>("/dashboard?period=month") });
 
   const total = list.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE));
-  const allCount = counts.data ? Object.values(counts.data.status_counts).reduce((a, b) => a + b, 0) : null;
-  const chips: [string, string, number | null][] = [["all", "All", allCount], ...STATUSES.map((s): [string, string, number | null] => [s, s[0].toUpperCase() + s.slice(1), counts.data?.status_counts[s] ?? null])];
+  const allCount = counts.data && !archived ? Object.values(counts.data.status_counts).reduce((a, b) => a + b, 0) : null;
+  const chips: [string, string, number | null][] = [["all", "All", allCount], ...STATUSES.map((s): [string, string, number | null] => [s, s[0].toUpperCase() + s.slice(1), archived ? null : counts.data?.status_counts[s] ?? null])];
   const select = (id: string | null) => set({ lead: id }, true);
 
   return (
     <>
-      <div className="head"><div><h1>All leads</h1><p className="mut">Filter, search and open any lead without leaving the list.</p></div></div>
+      <div className="head">
+        <div><h1>{archived ? "Archive" : "All leads"}</h1><p className="mut">{archived ? "Archived leads are read-only. An admin can restore one." : "Filter, search and open any lead without leaving the list."}</p></div>
+        <div className="sp" />
+        {!archived && can(user, "manager") && <button className="btn p" onClick={() => setCreating(true)}>+ New lead</button>}
+      </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 14, flexWrap: "wrap" }}>
         <div className="seg" role="group" aria-label="Status">
           {chips.map(([k, label, n]) => (
@@ -65,7 +74,7 @@ export default function Leads() {
         <div className="card" style={{ padding: 0, overflow: "hidden" }}>
           {list.isError && <div className="empty" role="alert"><b>The leads could not be loaded.</b> <button className="btn" onClick={() => void list.refetch()}>Try again</button></div>}
           {list.isLoading && <p className="empty" role="status">Loading leads…</p>}
-          {list.data && list.data.items.length === 0 && <p className="empty">No leads match these filters.</p>}
+          {list.data && list.data.items.length === 0 && <p className="empty">{archived ? "No archived leads." : "No leads match these filters."}</p>}
           {list.data && list.data.items.length > 0 && (
             <div style={{ overflowX: "auto", opacity: list.isPlaceholderData ? .6 : 1 }}>
               <table>
@@ -94,6 +103,7 @@ export default function Leads() {
               </span>
             </div>)}
         </div>
+        {creating && <LeadForm onClose={() => setCreating(false)} onSaved={(id) => { setCreating(false); select(id); }} />}
         {selected && <LeadPanel key={selected} id={selected} onClose={() => select(null)} />}
       </div>
     </>

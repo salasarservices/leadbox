@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
+import LeadForm from "./LeadForm";
 import { api, ApiError, del, post, put } from "../api";
 import { can, useAuth } from "../auth";
 import { ago, dateLong, fileSize, initials, money } from "../format";
@@ -80,8 +81,34 @@ function Policy({ lead }: { lead: LeadDetail }) {
   );
 }
 
+function Actions({ lead, onEdit }: { lead: LeadDetail; onEdit(): void }) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const [confirm, setConfirm] = useState(false);
+  const toggle = useMutation({
+    mutationFn: () => post(`/leads/${lead.id}/${lead.is_archived ? "restore" : "archive"}`),
+    onSuccess: () => { setConfirm(false); void qc.invalidateQueries({ queryKey: ["lead"] }); void qc.invalidateQueries({ queryKey: ["leads"] }); void qc.invalidateQueries({ queryKey: ["dashboard"] }); },
+  });
+  const edit = can(user, "manager") && !lead.is_archived, admin = can(user, "admin");
+  if (!edit && !admin) return null;
+  return (
+    <div style={{ padding: "10px 18px 0", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      {edit && <button className="btn" onClick={onEdit}>Edit lead</button>}
+      {admin && !confirm && <button className="btn" onClick={() => (lead.is_archived ? toggle.mutate() : setConfirm(true))} disabled={toggle.isPending}>{lead.is_archived ? "Restore lead" : "Archive"}</button>}
+      {admin && confirm && (
+        <span role="alert" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <span className="mut">Archive this lead?</span>
+          <button className="btn p" onClick={() => toggle.mutate()} disabled={toggle.isPending}>Yes, archive</button>
+          <button className="btn" onClick={() => setConfirm(false)}>Cancel</button>
+        </span>)}
+      {toggle.isError && <span className="err" role="alert">{errText(toggle.error)}</span>}
+    </div>
+  );
+}
+
 export default function LeadPanel({ id, onClose }: { id: string; onClose(): void }) {
   const [tab, setTab] = useState<Tab>("details");
+  const [editing, setEditing] = useState(false);
   const q = useQuery({ queryKey: ["lead", id], queryFn: () => api<LeadDetail>(`/leads/${id}`) });
   const lead = q.data;
   const tabs: [Tab, string][] = [["details", "Details"], ["comments", `Comments${lead ? ` ${lead.comments.length}` : ""}`], ["allocation", "Allocation"], ["policy", "Policy"]];
@@ -91,12 +118,13 @@ export default function LeadPanel({ id, onClose }: { id: string; onClose(): void
       {q.isError && <div className="empty" role="alert">This lead could not be loaded. <button className="btn" onClick={onClose}>Close</button></div>}
       {lead && (
         <>
-          <div style={{ background: "var(--grad)", color: "#fff", padding: "16px 18px", position: "relative" }}>
+          <div className="panel-head" style={{ background: "var(--grad)", color: "#fff", padding: "16px 18px", position: "relative" }}>
             <button onClick={onClose} aria-label="Close panel" style={{ position: "absolute", right: 12, top: 10, border: 0, background: "rgba(255,255,255,.2)", color: "#fff", borderRadius: 8, width: 26, height: 26, cursor: "pointer" }}>×</button>
             <div style={{ opacity: .9, fontSize: 11 }}>{lead.lead_id}{lead.is_archived ? " · Archived" : ""}</div>
             <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3, paddingRight: 28 }}>{lead.company_name || lead.contact_name || "Unnamed lead"}</div>
             <div style={{ marginTop: 6 }}><StatusPill s={lead.status} /></div>
           </div>
+          <Actions lead={lead} onEdit={() => setEditing(true)} />
           <div role="tablist" style={{ display: "flex", gap: 2, padding: "10px 12px 0", borderBottom: "1px solid var(--line)" }}>
             {tabs.map(([k, label]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
@@ -122,6 +150,7 @@ export default function LeadPanel({ id, onClose }: { id: string; onClose(): void
                 </div>))}
             </div>)}
           {tab === "policy" && <Policy lead={lead} />}
+          {editing && <LeadForm lead={lead} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
         </>)}
     </aside>
   );

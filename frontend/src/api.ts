@@ -45,3 +45,4 @@ export interface Me { email: string; role: Role; full_name: string | null }
 
 export const put = <T,>(path: string, body: FormData) => api<T>(path, { method: "PUT", body });
 export const del = (path: string) => api<void>(path, { method: "DELETE" });
+export const patch = <T,>(path: string, body: unknown) => api<T>(path, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

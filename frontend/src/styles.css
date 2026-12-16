@@ -127,8 +127,8 @@ button.btn{font-family:inherit}
 .auth-body{padding:24px 26px 26px}
 .field{display:block;margin-bottom:14px}
 .field span{display:block;font-size:11.5px;font-weight:600;color:var(--blue);margin-bottom:4px}
-.field input{width:100%;border:1px solid var(--line2);background:rgba(255,255,255,.8);border-radius:11px;padding:10px 12px;font:inherit;color:var(--slate);outline:0}
-.field input:focus{border-color:var(--mid);box-shadow:0 0 0 3px rgba(0,112,192,.18)}
+.field input,.field select,.field textarea{width:100%;border:1px solid var(--line2);background:rgba(255,255,255,.8);border-radius:11px;padding:10px 12px;font:inherit;color:var(--slate);outline:0}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--mid);box-shadow:0 0 0 3px rgba(0,112,192,.18)}
 .err{background:rgba(26,58,143,.08);border:1px solid var(--line2);color:var(--blue);border-radius:11px;padding:9px 12px;margin-bottom:14px;font-size:12.5px}
 .ok{background:rgba(122,193,67,.16);border:1px solid rgba(122,193,67,.5);color:#3d7a14;border-radius:11px;padding:9px 12px;margin-bottom:14px;font-size:12.5px}
 .rules{margin:6px 0 14px 18px;font-size:12px}
@@ -144,3 +144,5 @@ button.btn{font-family:inherit}
 .empty{padding:28px;text-align:center}
 .kpi-val{font-size:28px;font-weight:700;line-height:1.25;margin:2px 0 6px}
 .kpi-val{background:linear-gradient(135deg,#1A3A8F,#0070C0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.field select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--blue) 50%),linear-gradient(135deg,var(--blue) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px;cursor:pointer}
+.panel-head .pill{background:#fff;box-shadow:0 1px 4px rgba(26,58,143,.18)}

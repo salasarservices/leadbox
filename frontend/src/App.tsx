@@ -33,7 +33,7 @@ export default function App() {
               <Route path="/" element={<Dashboard />} />
               <Route path="/pipeline" element={<ComingSoon title="Pipeline" />} />
               <Route path="/leads" element={<Leads />} />
-              <Route path="/archive" element={<ComingSoon title="Archive" />} />
+              <Route path="/archive" element={<Leads archived />} />
             </Route>
             <Route element={<Protected min="admin" />}>
               <Route path="/users" element={<ComingSoon title="Users & roles" />} />
