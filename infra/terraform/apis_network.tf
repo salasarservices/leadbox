@@ -5,6 +5,7 @@ locals {
     "artifactregistry.googleapis.com", "compute.googleapis.com", "servicenetworking.googleapis.com",
     "iam.googleapis.com", "iamcredentials.googleapis.com", "monitoring.googleapis.com",
     "logging.googleapis.com", "storage.googleapis.com", "cloudresourcemanager.googleapis.com",
+    "cloudbuild.googleapis.com", # builds the app image without Docker on a laptop
   ]
 }
 

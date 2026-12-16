@@ -8,12 +8,12 @@ resource "google_monitoring_notification_channel" "email" {
 
 # Is the service answering? Probed every 5 minutes from several locations.
 resource "google_monitoring_uptime_check_config" "api" {
-  display_name = "${local.name}-api /healthz"
+  display_name = "${local.name}-api /api/healthz"
   timeout      = "10s"
   period       = "300s"
 
   http_check {
-    path         = "/healthz"
+    path         = "/api/healthz" # not /healthz: Cloud Run reserves that path on the public address
     port         = 443
     use_ssl      = true
     validate_ssl = true
