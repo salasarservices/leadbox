@@ -1,0 +1,32 @@
+Leadbox — UI Redesign Project
+Project overview
+Leadbox is a Streamlit CRM application for Salasar Services (Insurance Brokers) Pvt. Ltd.
+This redesign covers three sections of the lead detail page.
+Work is split into three focused sessions. Complete them in order.
+Brand colours (use everywhere)
+
+Navy  #1B3A6B  (primary actions, headings, high-efficiency markers)
+Teal  #0E8A7A  (success states, mid-tier, secondary actions)
+Gold  #C8922A  (warnings, avg benchmarks, low-efficiency markers)
+Light navy bg #E8F0FB
+Light teal bg #E0F5F2
+Light gold bg #FDF3E3
+
+Tech stack
+
+Python · Streamlit
+Plotly for charts (not st.line_chart  st.bar_chart)
+pandas for data manipulation
+unsafe_allow_html=True permitted for custom HTML blocks
+
+Session order
+SessionFileSection1SESSION_1_CHART.mdMonth-wise leads chart2SESSION_2_COMMENTS.mdComments activity feed3SESSION_3_ALLOCATION.mdAllocation history timeline
+Global rules for Claude Code
+
+Never use st.line_chart or st.bar_chart — always use plotly_chart
+Always inject brand CSS via st.markdown at the top of each section function
+All custom HTML blocks must include inline styles (no external CSS files)
+Every section must be wrapped in its own function, e.g. render_chart_section()
+Do not break existing functionality — only replace the UI layer
+Confirm data column names from the actual dataframe before wiring components
+If a column name is uncertain, add a comment # TODO confirm column name

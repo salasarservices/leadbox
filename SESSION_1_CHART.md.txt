@@ -1,0 +1,141 @@
+# Session 1 — Month-wise leads chart
+
+## Goal
+Replace the current plain Streamlit line chart with a professional dashboard block:
+a 4-column KPI strip above a Plotly area/bar chart, with a Bar ↔ Line toggle.
+
+---
+
+## Step 1 — Understand the existing code
+
+Before writing any new code, read the existing chart section and answer:
+1. What is the dataframe variable name that feeds the chart?
+2. What are the column names for: month/date, lead count?
+3. Is the data already aggregated by month, or does it need grouping?
+4. What is the name of the existing chart function or code block?
+
+Do NOT write any code in this step. Just read and report findings.
+
+---
+
+## Step 2 — Build the KPI helper function
+
+Create a helper function `compute_chart_kpis(df)` that returns a dict with:
+- `total`       — total lead count across all months
+- `this_month`  — lead count for the most recent month in the data
+- `this_month_label` — human-readable label e.g. "Apr 26"
+- `peak_count`  — highest single-month count
+- `peak_label`  — month label for the peak e.g. "Jul 25"
+- `avg_per_month` — mean leads per month, rounded to 1 decimal
+
+Return type: dict
+
+---
+
+## Step 3 — Build the KPI strip HTML
+
+Create a function `render_kpi_strip(kpis: dict)` that returns an HTML string.
+
+Layout: 4 equal columns in a single row, each column is a card.
+
+Card spec:
+- Background: white, border: 1px solid #E2EAF2, border-radius: 10px
+- Border-left: 4px solid [accent colour per card — see below]
+- Label: 9px, uppercase, letter-spacing 0.06em, bold
+- Value: 20px, bold
+- Sub-label: 10px, muted grey
+
+Card colours (border-left accent + label colour):
+1. Total leads       → Navy  #1B3A6B
+2. This month        → Teal  #0E8A7A
+3. Peak month        → Purple #534AB7
+4. Avg / month       → Gold  #C8922A
+
+Return: raw HTML string (will be passed to st.markdown with unsafe_allow_html=True)
+
+---
+
+## Step 4 — Build the Plotly chart function
+
+Create a function `render_leads_chart(df, chart_type: str)` where chart_type is "Line" or "Bar".
+
+### Line chart spec
+- Type: go.Scatter with mode="lines+markers"
+- Line colour: #1B3A6B, width 2.5
+- Fill: "tozeroy", fillcolor: rgba(27,58,107,0.07)
+- Markers: size 6, colour #1B3A6B
+- Add a horizontal dashed line at avg value: colour #C8922A, dash="dash", width 1.5
+  - Annotate this line with "Avg" label on the right
+
+### Bar chart spec
+- Type: go.Bar
+- Bar colour: #1B3A6B, opacity 0.85
+- Border radius on bars: 4px (use marker_line_width=0)
+- Overlay go.Scatter trend line (3-month rolling avg): colour #C8922A, width 2
+
+### Shared layout for both
+- Height: 220
+- Margin: l=10, r=10, t=10, b=40
+- Plot background: white (#FFFFFF)
+- Paper background: white (#FFFFFF)
+- X-axis: no gridlines, tick font size 10, colour #888888, tickangle=-45
+- Y-axis: light gridlines rgba(0,0,0,0.05), tick font size 10, colour #888888
+- No legend (legend=dict(visible=False))
+- Hover template: "<b>%{x}</b><br>Leads: %{y}<extra></extra>"
+
+Return: plotly figure object
+
+---
+
+## Step 5 — Build the toggle
+
+Use st.radio for the Bar / Line toggle:
+
+```python
+chart_type = st.radio(
+    label="",
+    options=["Line", "Bar"],
+    index=0,
+    horizontal=True,
+    key="leads_chart_type"
+)
+```
+
+Style the radio to look like a pill toggle using st.markdown CSS injection:
+- Selected option: background #1B3A6B, text white, border-radius 6px
+- Unselected: background transparent, border 1px solid #CBD5E1
+
+---
+
+## Step 6 — Assemble the section function
+
+Create `render_chart_section(df)` that:
+1. Renders a section header card:
+   - Navy background #1B3A6B
+   - Title "Month-wise leads" — white, 13px, bold
+   - Subtitle "Lead activity over time" — #A8C4E8, 10px
+2. Calls render_kpi_strip(kpis) and displays via st.markdown
+3. Renders the Bar/Line toggle using st.radio (right-aligned using st.columns)
+4. Calls render_leads_chart(df, chart_type) and displays via st.plotly_chart
+   - use_container_width=True
+   - config={"displayModeBar": False}
+
+---
+
+## Step 7 — Replace existing chart code
+
+Find the existing chart section in the app and replace it with a call to:
+```python
+render_chart_section(df)
+```
+
+Where `df` is the dataframe identified in Step 1.
+
+---
+
+## Acceptance criteria
+- [ ] KPI strip shows 4 cards with correct values from live data
+- [ ] Avg dashed line appears on both chart types
+- [ ] Toggle switches between Line and Bar without page reload artifacts
+- [ ] Chart respects brand colours
+- [ ] No st.line_chart or st.bar_chart used anywhere in this section
