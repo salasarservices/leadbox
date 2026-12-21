@@ -440,6 +440,7 @@ DEFAULT_PRODUCT_TYPES: list[str] = [
     "Aircraft & Hull",
     "Employee Benefits",
     "Liability",
+    "Commercial General Liability",
     "Miscellaneous",
     "Mega Property",
     "Industrial All Risks",
